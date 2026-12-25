@@ -2,12 +2,15 @@
    Como o app é um único arquivo HTML (sem backend), o cache aqui é bem
    simples: guarda o próprio app para abrir mesmo sem internet. */
 
-const CACHE = 'horta-v45';
-const ARQUIVOS = ['./manifest.json', './icons/icon-192.png', './icons/icon-512.png', './fundo-inicio.jpg'];
+const CACHE = 'horta-v46';
+const ARQUIVOS = ['./manifest.json', './icons/icon-v2-192.png', './fundo-inicio.jpg'];
 
 self.addEventListener('install', (event) => {
+  // 'no-cache' = confere cada arquivo com o servidor antes de guardar. Sem isso o navegador
+  // podia guardar de novo o manifest.json antigo, e o ícone do app não trocava.
+  const pedidos = ARQUIVOS.map((arquivo) => new Request(arquivo, { cache: 'no-cache' }));
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ARQUIVOS)).then(() => self.skipWaiting())
+    caches.open(CACHE).then((cache) => cache.addAll(pedidos)).then(() => self.skipWaiting())
   );
 });
 
