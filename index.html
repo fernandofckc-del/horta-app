@@ -406,7 +406,7 @@
 <body class="tela-inicio-ativa">
 
 <header>
-  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.19.3</span></h1>
+  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.20.0</span></h1>
   <div style="display:flex;gap:8px">
     <button id="btnComandoVoz">🎤</button>
     <button id="btnTema">🌙</button>
@@ -498,6 +498,7 @@
     <button class="primario" style="width:auto" id="btnNovoProduto">+ Novo</button>
   </div>
   <button class="fantasma" id="btnCompartilharCatalogo" style="width:100%;margin-bottom:8px">🔗 Compartilhar catálogo com clientes</button>
+  <p id="catalogoStatus" class="hidden" style="font-size:0.78rem;text-align:center;margin:0 0 10px"></p>
   <button class="fantasma" id="btnImagemCatalogo" style="width:100%;margin-bottom:8px">🖼️ Imagem com QR code (status, grupos, banca)</button>
   <details class="config-catalogo" id="configCatalogo">
     <summary>⚙️ Configurar catálogo (banner, entrega, pagamento...)</summary>
@@ -835,11 +836,12 @@
       <div class="card alerta"><span class="label">Contas fixas do mês</span><span class="valor" id="rendaDashContas">R$ 0,00</span></div>
       <div class="card"><span class="label">Guardado no cofrinho</span><span class="valor" id="rendaDashCofrinho">R$ 0,00</span></div>
       <div class="card"><span class="label">Sobra disponível (sem dívidas)</span><span class="valor" id="rendaDashSobra">R$ 0,00</span></div>
-      <div class="card alerta"><span class="label">Eu devo (dívidas)</span><span class="valor" id="rendaDashDevo">R$ 0,00</span></div>
+      <div class="card alerta"><span class="label" id="rendaDashDevoRotulo">Eu devo (dívidas)</span><span class="valor" id="rendaDashDevo">R$ 0,00</span></div>
       <div class="card"><span class="label">Tenho a receber</span><span class="valor" id="rendaDashReceber">R$ 0,00</span></div>
     </div>
+    <p class="dica-box">Venda no fiado só entra na renda quando o cliente paga. Até lá fica em <strong>Tenho a receber</strong>. O que você guarda no cofrinho sai da <strong>sobra</strong>.</p>
 
-    <div style="display:flex;justify-content:flex-end;margin:-8px 0 16px">
+    <div style="display:flex;justify-content:flex-end;margin:0 0 16px">
       <button type="button" class="fantasma" id="btnConfigPessoal" style="width:auto">⚙ Salário e metas</button>
     </div>
 
@@ -857,6 +859,11 @@
 
     <h2 class="titulo">Contas fixas do mês</h2>
     <button class="primario" id="btnNovaContaFixa" style="width:100%;margin-bottom:12px">+ Nova conta fixa</button>
+    <div id="contasAtrasadasBox" class="hidden" style="margin-bottom:14px">
+      <p class="dica-box"><strong>⚠️ De meses passados, ainda sem marcar como paga.</strong> Se você já pagou, marque aqui.</p>
+      <div class="lista" id="listaContasAtrasadas"></div>
+      <button type="button" class="fantasma" id="btnContasAtrasadasPagas" style="width:100%;margin-top:8px">✔ Já paguei todas essas</button>
+    </div>
     <div class="lista" id="listaContasFixas" style="margin-bottom:20px"></div>
 
     <h2 class="titulo">Cofrinho / Reserva</h2>
@@ -2159,7 +2166,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    ============================================================ */
 
 // -------------------- ARMAZENAMENTO --------------------
-const APP_VERSION = '3.19.3';
+const APP_VERSION = '3.20.0';
 const CHAVES = { produtos: 'hg_produtos', clientes: 'hg_clientes', vendas: 'hg_vendas', pagamentos: 'hg_pagamentos', insumos: 'hg_insumos', plantios: 'hg_plantios', tarefas: 'hg_tarefas', financeiros: 'hg_financeiros', pagamentosFinanceiros: 'hg_pagamentos_financeiros', contasFixas: 'hg_contas_fixas', contasFixasPagas: 'hg_contas_fixas_pagas', cofrinhoMov: 'hg_cofrinho_mov', gastosPessoais: 'hg_gastos_pessoais', mapaBancadas: 'hg_mapa_bancadas', pedidosProcessados: 'hg_pedidos_processados', servicos: 'hg_servicos', materiaisServicos: 'hg_materiais_servicos', pagamentosServicos: 'hg_pagamentos_servicos', medicoesSolucao: 'hg_medicoes_solucao', trocasSolucao: 'hg_trocas_solucao' };
 const CATEGORIAS_GASTO_PESSOAL = ['Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Casa', 'Vestuário', 'Outros'];
 const CATEGORIAS_INSUMO = ['Sementes/Mudas', 'Nutrientes/Solução', 'Substrato', 'Energia/Água', 'Embalagens', 'Equipamentos', 'Outros'];
@@ -2170,13 +2177,49 @@ let pararOuvirPedidos = null;
 let pedidosJaCarregados = false;
 let filtroPedidos = 'novos';
 function carregarConfigPessoal() { return JSON.parse(localStorage.getItem(CHAVE_CONFIG_PESSOAL) || '{"salario":0,"diaRecebimento":5,"percentualReserva":10,"metaValor":0,"metaDescricao":""}'); }
-function salvarConfigPessoal(obj) { localStorage.setItem(CHAVE_CONFIG_PESSOAL, JSON.stringify(obj)); if (typeof marcarAlteracaoLocal === 'function') marcarAlteracaoLocal(); }
+function salvarConfigPessoal(obj) { gravarTexto(CHAVE_CONFIG_PESSOAL, JSON.stringify(obj)); if (typeof marcarAlteracaoLocal === 'function') marcarAlteracaoLocal(); }
 const CHAVE_RESPONSAVEL = 'hg_responsavel';
 function carregarResponsavel() { return JSON.parse(localStorage.getItem(CHAVE_RESPONSAVEL) || '{"nome":"","telefone":""}'); }
-function salvarResponsavel(obj) { localStorage.setItem(CHAVE_RESPONSAVEL, JSON.stringify(obj)); if (typeof marcarAlteracaoLocal === 'function') marcarAlteracaoLocal(); if (typeof agendarAtualizacaoCatalogo === 'function') agendarAtualizacaoCatalogo(); }
+function salvarResponsavel(obj) { gravarTexto(CHAVE_RESPONSAVEL, JSON.stringify(obj)); if (typeof marcarAlteracaoLocal === 'function') marcarAlteracaoLocal(); if (typeof agendarAtualizacaoCatalogo === 'function') agendarAtualizacaoCatalogo(); }
 
 function carregar(chave) { return JSON.parse(localStorage.getItem(chave) || '[]'); }
-function salvar(chave, dados) { localStorage.setItem(chave, JSON.stringify(dados)); }
+function salvar(chave, dados) { gravarTexto(chave, JSON.stringify(dados)); }
+
+// Uma ação grava várias listas (a venda grava as vendas e depois o estoque). Se a memória do app
+// encher no meio, desfaz o que esta mesma ação já gravou, avisa e para: ou salva tudo, ou nada.
+let valoresAntes = null; // chave → texto de antes, só enquanto dura a ação atual
+function gravarTexto(chave, texto) {
+  if (!valoresAntes) { valoresAntes = new Map(); Promise.resolve().then(encerrarGravacao); }
+  if (!valoresAntes.has(chave)) valoresAntes.set(chave, localStorage.getItem(chave));
+  try {
+    localStorage.setItem(chave, texto);
+  } catch (err) {
+    desfazerGravacao();
+    if (erroMemoriaCheia(err) && !aplicandoDumpDaNuvem) avisarMemoriaCheia(); // baixando da nuvem, quem avisa é a sincronização
+    throw err; // quem estava salvando para aqui e não diz que deu certo
+  }
+}
+function encerrarGravacao() { valoresAntes = null; }
+function desfazerGravacao() {
+  const tamanho = (t) => (t === null ? 0 : t.length);
+  // Primeiro o que diminui, para abrir o espaço de que os outros precisam para voltar
+  [...valoresAntes].filter(([chave, texto]) => localStorage.getItem(chave) !== texto)
+    .map(([chave, texto]) => ({ chave, texto, cresce: tamanho(texto) - tamanho(localStorage.getItem(chave)) }))
+    .sort((a, b) => a.cresce - b.cresce)
+    .forEach(({ chave, texto }) => {
+      try { if (texto === null) localStorage.removeItem(chave); else localStorage.setItem(chave, texto); } catch (e) { /* segue devolvendo os outros */ }
+    });
+  encerrarGravacao();
+}
+function erroMemoriaCheia(err) { return !!err && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22); }
+let ultimoAvisoMemoria = 0;
+function avisarMemoriaCheia() {
+  if (Date.now() - ultimoAvisoMemoria < 3000) return;
+  alert('⚠️ A memória do app encheu.\n\nO que você acabou de fazer NÃO foi salvo. O que já estava salvo continua aqui.\n\nPara liberar espaço: abra o Estoque, toque em alguns produtos e tire a foto deles. Depois faça de novo.');
+  ultimoAvisoMemoria = Date.now();
+}
+// Pede ao Chrome para não apagar os dados do app quando o celular ficar sem espaço
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { /* fica como estava */ });
 function gerarId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function formatarMoeda(v) { return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
 // Preço que vale agora: o promocional (se estiver ativo e for menor), senão o normal.
@@ -2233,12 +2276,12 @@ document.getElementById('btnTema').addEventListener('click', () => {
 });
 
 let toastTimer;
-function mostrarToast(msg) {
+function mostrarToast(msg, duracao = 2400) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.add('hidden'), 2400);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), duracao);
 }
 
 // -------------------- NAVEGAÇÃO ENTRE ABAS --------------------
@@ -2248,7 +2291,7 @@ function irParaAba(nome) {
   document.querySelectorAll('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === nome));
   document.body.classList.toggle('tela-inicio-ativa', nome === 'inicio');
   if (nome === 'inicio') mostrarMenuInicio();
-  if (nome === 'estoque') renderProdutos();
+  if (nome === 'estoque') { renderProdutos(); atualizarStatusCatalogoUi(); }
   if (nome === 'clientes') { renderClientes(); renderRankingClientes(); renderClientesSumidos(); }
   if (nome === 'vendas') { preencherSelects(); prepararDataVenda(); renderVendasRecentes(); atualizarBadgesPedidos(); }
   if (nome === 'insumos') { renderInsumos(); renderGraficoLucroMensal(); }
@@ -2992,14 +3035,10 @@ function cobrarClienteWhatsapp(clienteId) {
   const saldo = saldoDevedor(clienteId);
   if (saldo <= 0.009) return;
 
-  const vendasFiadoAbertas = carregar(CHAVES.vendas)
-    .filter((v) => v.clienteId === clienteId && v.formaPagamento === 'Fiado')
-    .sort((a, b) => new Date(a.data) - new Date(b.data));
-  let diasTexto = '';
-  if (vendasFiadoAbertas.length > 0) {
-    const dias = Math.floor((Date.now() - new Date(vendasFiadoAbertas[0].data)) / 86400000);
-    if (dias > 0) diasTexto = ` (em aberto há ${dias} dia${dias > 1 ? 's' : ''})`;
-  }
+  // Conta os dias da compra mais antiga que AINDA está em aberto (as já pagas não entram)
+  const emAberto = fiadoEmAbertoPorCompra({ clientes: [cliente], vendas: carregar(CHAVES.vendas), pagamentos: carregar(CHAVES.pagamentos) })[0];
+  const dias = emAberto ? emAberto.maisAntiga : 0;
+  const diasTexto = dias > 0 ? ` (em aberto há ${dias} dia${dias > 1 ? 's' : ''})` : '';
 
   const mensagem = `Olá ${cliente.nome}! Tudo bem? Passando pra lembrar do fiado da horta, que está em ${formatarMoeda(saldo)}${diasTexto}. Qualquer dia que puder acertar, me avisa. Obrigado! 🌱`;
   const telefone = cliente.telefone.length <= 11 ? '55' + cliente.telefone : cliente.telefone;
@@ -5691,11 +5730,19 @@ function cobrarServicoWhatsapp(id) {
 // ============================================================
 // MINHA RENDA (salário, contas fixas, cofrinho, meta de economia)
 // ============================================================
-function lucroHortaMesAtual() {
-  const inicioMes = mesAtualISO();
-  const vendasMes = carregar(CHAVES.vendas).filter((v) => mesDe(v.data) === inicioMes).reduce((s, v) => s + v.total, 0);
-  const insumosMes = carregar(CHAVES.insumos).filter((i) => (i.data || '').slice(0, 7) === inicioMes).reduce((s, i) => s + i.valor, 0);
-  return vendasMes - insumosMes;
+// Dinheiro da horta no mês: o que entrou de verdade (venda à vista + fiado recebido) menos os gastos.
+// Venda no fiado só conta quando o cliente paga; até lá ela fica em "Tenho a receber".
+function caixaHortaMes(mes) {
+  const t = somarPeriodo(mes + '-01', mes + '-31', { vendas: carregar(CHAVES.vendas), pagamentos: carregar(CHAVES.pagamentos), insumos: carregar(CHAVES.insumos) });
+  return t.recebido - t.gastos;
+}
+// Fiado da horta que ainda não foi pago (a mesma conta do "Fiado" que aparece no Início)
+function totalFiadoClientes() {
+  const saldos = new Map(carregar(CHAVES.clientes).map((c) => [c.id, 0]));
+  const somar = (id, valor) => { if (saldos.has(id)) saldos.set(id, saldos.get(id) + (Number(valor) || 0)); };
+  carregar(CHAVES.vendas).forEach((v) => { if (v.formaPagamento === 'Fiado') somar(v.clienteId, v.total); });
+  carregar(CHAVES.pagamentos).forEach((p) => somar(p.clienteId, -(Number(p.valor) || 0)));
+  return [...saldos.values()].reduce((s, v) => s + (v > 0.009 ? v : 0), 0);
 }
 
 function saldoCofrinho() {
@@ -5712,25 +5759,30 @@ function totaisDividasPessoais() {
 function renderFinancasRenda() {
   const cfg = carregarConfigPessoal();
   const mesAtual = mesAtualISO();
-  const lucroHorta = lucroHortaMesAtual();
-  const lucroServicos = lucroServicosCaixaMes(mesAtual);
-  const rendaMes = (cfg.salario || 0) + lucroHorta + lucroServicos;
+  const rendaMes = (cfg.salario || 0) + caixaHortaMes(mesAtual) + lucroServicosCaixaMes(mesAtual);
 
   const contasFixas = carregar(CHAVES.contasFixas);
   const totalContasFixas = contasFixas.reduce((s, c) => s + c.valor, 0);
   const cofrinho = saldoCofrinho();
   const gastosPessoaisMes = carregar(CHAVES.gastosPessoais).filter((g) => (g.data || '').slice(0, 7) === mesAtual).reduce((s, g) => s + g.valor, 0);
   const dividasPessoais = totaisDividasPessoais();
-  const totalDevo = dividasPessoais.totalDevo;
-  const totalReceber = dividasPessoais.totalReceber + totalFiadoServicos();
-  const sobra = rendaMes - totalContasFixas - gastosPessoaisMes;
-  const situacaoTotal = sobra - totalDevo + totalReceber;
+  const atrasadas = contasFixasDeMesesPassados();
+  const totalAtrasado = atrasadas.reduce((s, a) => s + a.conta.valor, 0);
+  const totalDevo = dividasPessoais.totalDevo + totalAtrasado;
+  const totalReceber = dividasPessoais.totalReceber + totalFiadoServicos() + totalFiadoClientes();
+  const resultadoMes = rendaMes - totalContasFixas - gastosPessoaisMes;
+  // O que foi para o cofrinho este mês não está disponível para gastar, mas continua sendo seu:
+  // sai da sobra e não mexe na situação total. O que foi retirado volta para a sobra.
+  const guardadoNoMes = carregar(CHAVES.cofrinhoMov).filter((m) => mesDe(m.data) === mesAtual).reduce((s, m) => s + (m.tipo === 'deposito' ? m.valor : -m.valor), 0);
+  const sobra = resultadoMes - guardadoNoMes;
+  const situacaoTotal = resultadoMes - totalDevo + totalReceber;
 
   document.getElementById('rendaDashRenda').textContent = formatarMoeda(rendaMes);
   document.getElementById('rendaDashContas').textContent = formatarMoeda(totalContasFixas);
   document.getElementById('rendaDashCofrinho').textContent = formatarMoeda(cofrinho);
   document.getElementById('rendaDashSobra').textContent = formatarMoeda(sobra);
   document.getElementById('rendaDashDevo').textContent = formatarMoeda(totalDevo);
+  document.getElementById('rendaDashDevoRotulo').textContent = totalAtrasado > 0 ? 'Eu devo (dívidas + contas atrasadas)' : 'Eu devo (dívidas)';
   document.getElementById('rendaDashReceber').textContent = formatarMoeda(totalReceber);
   const elSituacao = document.getElementById('rendaDashSituacao');
   elSituacao.textContent = formatarMoeda(situacaoTotal);
@@ -5755,6 +5807,7 @@ function renderFinancasRenda() {
   }
 
   // Contas fixas
+  renderContasAtrasadas(atrasadas);
   const pagas = carregar(CHAVES.contasFixasPagas).filter((p) => p.mes === mesAtual).map((p) => p.contaId);
   const diaHoje = new Date().getDate();
   const listaContas = document.getElementById('listaContasFixas');
@@ -5934,10 +5987,66 @@ function contasFixasVencidas() {
   const diaHoje = new Date().getDate();
   return carregar(CHAVES.contasFixas).filter((c) => c.dia && !pagas.includes(c.id) && diaVencimentoNoMes(c.dia) <= diaHoje);
 }
+// Mês em que o registro foi criado: o id começa com a data da criação (ver gerarId)
+function mesDeCriacao(id) {
+  const ms = parseInt(String(id).slice(0, 8), 36);
+  return ms > Date.UTC(2020, 0, 1) && ms < Date.now() + 86400000 ? dataLocalISO(new Date(ms)).slice(0, 7) : '';
+}
+function mesSeguinte(mes) {
+  const [a, m] = mes.split('-').map(Number);
+  return dataLocalISO(new Date(a, m, 1)).slice(0, 7);
+}
+// Contas de meses que já fecharam e que ninguém marcou como paga. Só olha os meses em que a conta
+// já estava cadastrada e em que o "pago" já era usado (quem nunca marcou vê só o mês passado).
+function contasFixasDeMesesPassados() {
+  const marcas = carregar(CHAVES.contasFixasPagas);
+  const pagas = new Set(marcas.map((p) => p.contaId + '|' + p.mes));
+  const inicio = marcas.reduce((menor, p) => (p.mes && p.mes < menor ? p.mes : menor), mesesFechados(1)[0]);
+  const lista = [];
+  carregar(CHAVES.contasFixas).filter((c) => c.dia).forEach((conta) => {
+    const criada = mesDeCriacao(conta.id);
+    for (let mes = criada > inicio ? criada : inicio; mes < mesAtualISO(); mes = mesSeguinte(mes)) {
+      if (!pagas.has(conta.id + '|' + mes)) lista.push({ conta, mes });
+    }
+  });
+  return lista.sort((a, b) => a.mes.localeCompare(b.mes) || a.conta.dia - b.conta.dia);
+}
+function marcarAtrasadasComoPagas(itens, pergunta) {
+  if (!itens.length || !confirm(pergunta)) return false;
+  const pagas = carregar(CHAVES.contasFixasPagas);
+  itens.forEach(({ conta, mes }) => pagas.push({ id: gerarId(), contaId: conta.id, mes }));
+  salvar(CHAVES.contasFixasPagas, pagas);
+  renderFinancasRenda();
+  mostrarToast(itens.length === 1 ? 'Conta marcada como paga.' : 'Contas marcadas como pagas.');
+  return true;
+}
+function renderContasAtrasadas(atrasadas) {
+  document.getElementById('contasAtrasadasBox').classList.toggle('hidden', !atrasadas.length);
+  document.getElementById('btnContasAtrasadasPagas').classList.toggle('hidden', atrasadas.length < 2);
+  document.getElementById('listaContasAtrasadas').innerHTML = atrasadas.map((a, i) => `
+    <div class="item" style="cursor:default">
+      <div class="info">
+        <strong>${escapeHTML(a.conta.nome)}</strong>
+        <div><span class="badge atrasado">⚠️ Venceu dia ${Math.min(Number(a.conta.dia) || 0, diasNoMes(a.mes))} de ${nomeMes(a.mes, 'long')}</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="valor-direita">${formatarMoeda(a.conta.valor)}</div>
+        <input type="checkbox" data-conta-atrasada="${i}" title="Marcar como paga" aria-label="Marcar ${escapeHTML(a.conta.nome)} de ${nomeMes(a.mes, 'long')} como paga">
+      </div>
+    </div>`).join('');
+  document.querySelectorAll('[data-conta-atrasada]').forEach((el) => el.addEventListener('click', (ev) => {
+    const a = atrasadas[Number(el.dataset.contaAtrasada)];
+    if (!marcarAtrasadasComoPagas([a], `Marcar "${a.conta.nome}" de ${nomeMes(a.mes, 'long')} como paga?`)) ev.preventDefault();
+  }));
+}
+document.getElementById('btnContasAtrasadasPagas').addEventListener('click', () => {
+  const atrasadas = contasFixasDeMesesPassados();
+  marcarAtrasadasComoPagas(atrasadas, `Marcar as ${atrasadas.length} contas de meses passados como pagas?`);
+});
 function atualizarBadgeContas() {
   const el = document.getElementById('badgeContasInicio');
   if (!el) return;
-  const n = contasFixasVencidas().length;
+  const n = contasFixasVencidas().length + contasFixasDeMesesPassados().length;
   el.textContent = n;
   el.classList.toggle('hidden', n === 0);
 }
@@ -6153,7 +6262,7 @@ function exportarBackup(automatico, sufixo) {
   a.download = `backup_horta_${hojeISO()}${sufixo ? '_' + sufixo : (automatico ? '_auto' : '')}.json`;
   a.click();
   URL.revokeObjectURL(url);
-  localStorage.setItem('hg_ultimo_backup', new Date().toISOString());
+  try { localStorage.setItem('hg_ultimo_backup', new Date().toISOString()); } catch (e) { /* memória cheia: o arquivo já foi salvo, só não anota a data */ }
   atualizarBannerBackup();
   if (!automatico) mostrarToast('Backup exportado.');
   else mostrarToast('Backup automático salvo em Downloads.');
@@ -7057,7 +7166,7 @@ document.getElementById('fileImportarBackup').addEventListener('change', (e) => 
       document.getElementById('modalBackup').classList.add('hidden');
       irParaAba('inicio');
     } catch (err) {
-      mostrarToast('Arquivo de backup inválido.');
+      if (!erroMemoriaCheia(err)) mostrarToast('Arquivo de backup inválido.');
     }
     e.target.value = '';
   };
@@ -7129,7 +7238,7 @@ function chaveVersaoSync() {
 function gerarVersaoSync() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
 function marcarAlteracaoLocal() {
   if (aplicandoDumpDaNuvem) return;
-  localStorage.setItem(SYNC_PENDENTE, String(Date.now()));
+  gravarTexto(SYNC_PENDENTE, String(Date.now()));
   agendarEnvioNuvem();
 }
 function temDadosLocais() { return Object.values(CHAVES).some((chave) => carregar(chave).length > 0); }
@@ -7175,10 +7284,11 @@ function atualizarUiNuvem(user) {
     logado.classList.add('hidden');
   }
   atualizarStatusSyncUi();
+  atualizarStatusCatalogoUi();
 }
 
 function registrarStatusSync(ok, erro) {
-  localStorage.setItem(SYNC_STATUS, JSON.stringify({ ok, em: new Date().toISOString(), erro: erro || '' }));
+  try { localStorage.setItem(SYNC_STATUS, JSON.stringify({ ok, em: new Date().toISOString(), erro: erro || '' })); } catch (e) { /* memória cheia: só não mostra */ }
   atualizarStatusSyncUi();
 }
 function atualizarStatusSyncUi() {
@@ -7196,9 +7306,11 @@ function atualizarStatusSyncUi() {
   }
   el.textContent = '';
 }
+function erroDeTamanhoNuvem(err) { return /maximum allowed size|exceeds|too large|longer than|1,048,576/i.test(String((err && err.message) || '')); }
 function explicarErroNuvem(err) {
   const msg = String((err && err.code) || '') + ' ' + String((err && err.message) || '');
-  if (/maximum allowed size|exceeds|too large|1,048,576/i.test(msg)) return 'Os dados ficaram grandes demais pra nuvem (provavelmente muitas fotos de produto). Tire ou troque algumas fotos. O backup em arquivo continua funcionando.';
+  if (erroMemoriaCheia(err)) return 'A memória do app neste celular encheu. Tire a foto de alguns produtos no Estoque.';
+  if (erroDeTamanhoNuvem(err)) return 'Os dados ficaram grandes demais pra nuvem (provavelmente muitas fotos de produto). Tire ou troque algumas fotos. O backup em arquivo continua funcionando.';
   if (/permission/i.test(msg)) return 'A nuvem recusou o salvamento (permissão). Saia e entre de novo na conta Google.';
   if (/unavailable|network|offline|failed to fetch/i.test(msg)) return 'Sem internet agora. Vai subir sozinho quando a conexão voltar.';
   return 'Não foi possível salvar na nuvem: ' + ((err && (err.code || err.message)) || 'erro desconhecido');
@@ -7399,7 +7511,7 @@ async function sincronizarComNuvem(manual) {
   } catch (err) {
     const texto = explicarErroNuvem(err);
     registrarStatusSync(false, texto);
-    if (manual) mostrarToast('⚠️ ' + texto);
+    if (manual || erroMemoriaCheia(err)) mostrarToast('⚠️ ' + texto, 5000);
   } finally {
     sincronizacaoEmAndamento = false;
   }
@@ -7423,7 +7535,7 @@ function iniciarFirebase() {
     atualizarUiNuvem(user);
     if (user) {
       iniciarEscutaPedidos(user.uid);
-      sincronizarComNuvem(false);
+      sincronizarComNuvem(false).then(retomarCatalogo);
       conferirRegrasNovas().then(() => {
         if (document.getElementById('painelInicioDashboard').style.display !== 'none') renderAvisosDashboard();
       });
@@ -7487,29 +7599,126 @@ salvar = function(chave, dados) {
 // ============================================================
 // CATÁLOGO COMPARTILHÁVEL
 // ============================================================
+const CATALOGO_PENDENTE = 'hg_catalogo_pendente'; // mudou algo que ainda não chegou no catálogo
+const CATALOGO_STATUS = 'hg_catalogo_status';     // resultado da última atualização (aparece no Estoque)
+// O catálogo inteiro é um documento só na nuvem, que aceita até 1 MB. No tamanho normal cabem uns 35
+// produtos com foto; com mais que isso as fotos vão menores, em vez de ele parar de atualizar.
+// (As fotos grandes da galeria do produto ficam em outro lugar e não mudam.)
+const CATALOGO_MAX_BYTES = 1048576;
+const CATALOGO_FOTOS = [null, [400, 0.6], [320, 0.55], [240, 0.5], [160, 0.45]]; // [lado, qualidade]; null = como está
+const fotosMenores = new Map(); // foto do produto → { lado: foto menor }
 let catalogoDebounceTimer;
+let vezCatalogo = 0, envioCatalogo = null, enviosCatalogoAbertos = 0, avisoErroCatalogoMostrado = false;
+
 function agendarAtualizacaoCatalogo() {
-  if (!nuvemAuth || !nuvemAuth.currentUser) return;
+  gravarTexto(CATALOGO_PENDENTE, String(Date.now()));
+  atualizarStatusCatalogoUi();
+  if (logadoNaNuvem()) programarEnvioCatalogo();
+}
+function programarEnvioCatalogo() {
   clearTimeout(catalogoDebounceTimer);
-  catalogoDebounceTimer = setTimeout(atualizarCatalogoNaNuvem, 2000);
+  catalogoDebounceTimer = setTimeout(async () => {
+    const r = await atualizarCatalogoNaNuvem();
+    if (!r.ok && !avisoErroCatalogoMostrado) mostrarToast('⚠️ O catálogo NÃO foi atualizado. ' + r.erro, 7000);
+    avisoErroCatalogoMostrado = !r.ok; // avisa uma vez só até voltar a dar certo
+  }, 2000);
 }
 
+async function fotoDoCatalogo(foto, tamanho) {
+  if (!foto || !tamanho) return foto || '';
+  const [lado, qualidade] = tamanho;
+  if (fotosMenores.size > 300) fotosMenores.clear();
+  const feitas = fotosMenores.get(foto) || {};
+  if (!feitas[lado]) {
+    try {
+      const menor = redimensionarImagem(await carregarImagem(foto), lado, qualidade);
+      feitas[lado] = menor.length < foto.length ? menor : foto;
+    } catch (err) { feitas[lado] = foto; } // não deu para abrir a foto: vai como está
+    fotosMenores.set(foto, feitas);
+  }
+  return feitas[lado];
+}
+function enviarCatalogo() {
+  const vez = ++vezCatalogo;
+  envioCatalogo = (async () => {
+    const produtos = carregar(CHAVES.produtos);
+    const telefone = carregarResponsavel().telefone || '';
+    // Quanto cabe de produtos: tira o banner (ou a folga para colocar um) e os outros campos
+    const cabe = CATALOGO_MAX_BYTES - Math.max(180000, (localStorage.getItem('hg_banner_local') || '').length) - 20000;
+    for (let i = 0; i < CATALOGO_FOTOS.length; i++) {
+      const ultimo = i === CATALOGO_FOTOS.length - 1;
+      const itens = [];
+      for (const p of produtos) {
+        itens.push({ id: p.id, nome: p.nome, preco: p.preco, precoPromocional: p.precoPromocional || null, foto: await fotoDoCatalogo(p.foto, CATALOGO_FOTOS[i]), estoqueAtual: p.estoqueAtual || 0, unidade: p.unidade || '', descricao: p.descricao || '',
+          galeria: Array.isArray(p.galeria) ? p.galeria : [], video: p.video || null });
+      }
+      if (!ultimo && new Blob([JSON.stringify(itens)]).size > cabe) continue;
+      if (vez !== vezCatalogo) return envioCatalogo; // mudou de novo enquanto preparava: vale o envio mais novo
+      try {
+        await nuvemDb.collection('catalogos').doc(nuvemAuth.currentUser.uid).set({
+          itens, telefone, atualizadoEm: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        return undefined;
+      } catch (err) {
+        if (ultimo || !erroDeTamanhoNuvem(err)) throw err; // grande demais: tenta com fotos menores
+      }
+    }
+    return undefined;
+  })();
+  return envioCatalogo;
+}
+// Devolve { ok: true } ou { ok: false, erro }. Sem internet fica esperando: quem tem pressa usa comTempoLimite.
 async function atualizarCatalogoNaNuvem() {
-  if (!nuvemAuth || !nuvemAuth.currentUser) return;
-  const produtos = carregar(CHAVES.produtos);
-  const responsavel = carregarResponsavel();
-  const itensCatalogo = produtos.map((p) => ({ id: p.id, nome: p.nome, preco: p.preco, precoPromocional: p.precoPromocional || null, foto: p.foto || '', estoqueAtual: p.estoqueAtual || 0, unidade: p.unidade || '', descricao: p.descricao || '',
-    galeria: Array.isArray(p.galeria) ? p.galeria : [], video: p.video || null }));
+  if (!logadoNaNuvem()) return { ok: false, erro: 'Entre com sua conta Google (menu Backup).' };
+  const marca = localStorage.getItem(CATALOGO_PENDENTE);
+  enviosCatalogoAbertos++;
   try {
-    await nuvemDb.collection('catalogos').doc(nuvemAuth.currentUser.uid).set({
-      itens: itensCatalogo,
-      telefone: responsavel.telefone || '',
-      atualizadoEm: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    await enviarCatalogo();
+    if (localStorage.getItem(CATALOGO_PENDENTE) === marca) localStorage.removeItem(CATALOGO_PENDENTE);
+    registrarStatusCatalogo('');
+    return { ok: true };
   } catch (err) {
-    // Falha silenciosa: tentará de novo na próxima alteração.
+    const erro = explicarErroNuvem(err);
+    registrarStatusCatalogo(erro);
+    return { ok: false, erro };
+  } finally {
+    enviosCatalogoAbertos--;
   }
 }
+// Só vale para a conta que está aberta (cada conta Google tem o seu catálogo)
+function statusCatalogo() {
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(CATALOGO_STATUS) || 'null'); } catch (e) { st = null; }
+  return st && logadoNaNuvem() && st.uid === nuvemAuth.currentUser.uid ? st : null;
+}
+function catalogoEmDia() {
+  const st = statusCatalogo();
+  return !!(st && st.ok) && !localStorage.getItem(CATALOGO_PENDENTE);
+}
+function registrarStatusCatalogo(erro) {
+  if (!logadoNaNuvem()) return;
+  try { localStorage.setItem(CATALOGO_STATUS, JSON.stringify({ ok: !erro, em: new Date().toISOString(), erro, uid: nuvemAuth.currentUser.uid })); } catch (e) { /* memória cheia: só não mostra */ }
+  atualizarStatusCatalogoUi();
+}
+function atualizarStatusCatalogoUi() {
+  const el = document.getElementById('catalogoStatus');
+  const st = statusCatalogo();
+  let texto = '', cor = '';
+  if (st && !st.ok) { texto = '⚠️ O catálogo está desatualizado. ' + st.erro; cor = 'var(--vermelho)'; }
+  else if (localStorage.getItem(CATALOGO_PENDENTE)) { texto = '⏳ A última mudança ainda não chegou no catálogo.'; cor = 'var(--laranja)'; }
+  else if (st) { texto = '✅ Catálogo atualizado em ' + new Date(st.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); cor = '#16a34a'; }
+  if (!logadoNaNuvem()) texto = '';
+  el.textContent = texto;
+  el.style.color = cor;
+  el.classList.toggle('hidden', !texto);
+}
+// Abriu o app ou voltou a internet: manda a mudança que ficou para trás.
+// (Quem acabou de receber esta versão ainda não tem o status: confere uma vez.)
+function retomarCatalogo() {
+  if (!logadoNaNuvem() || enviosCatalogoAbertos) return;
+  if (localStorage.getItem(CATALOGO_PENDENTE) || (!statusCatalogo() && carregar(CHAVES.produtos).length > 0)) programarEnvioCatalogo();
+}
+window.addEventListener('online', retomarCatalogo);
 
 document.getElementById('btnCompartilharCatalogo').addEventListener('click', async () => {
   if (!nuvemAuth || !nuvemAuth.currentUser) {
@@ -7521,16 +7730,27 @@ document.getElementById('btnCompartilharCatalogo').addEventListener('click', asy
     mostrarToast('Nenhum produto cadastrado para o catálogo.');
     return;
   }
-  mostrarToast('Gerando catálogo...');
-  try {
-    await atualizarCatalogoNaNuvem();
-    const link = linkDoCatalogo();
-    const mensagem = `🌱 Olá! Confira as verduras fresquinhas da nossa horta e faça seu pedido por aqui:\n\n${link}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(mensagem)}`, '_blank');
-    mostrarToast('Catálogo atualizado e pronto para compartilhar.');
-  } catch (err) {
-    mostrarToast('Erro ao gerar catálogo: ' + (err.code || err.message));
+  if (!catalogoEmDia()) {
+    const botao = document.getElementById('btnCompartilharCatalogo');
+    let r;
+    botao.disabled = true;
+    clearTimeout(catalogoDebounceTimer); // já vai agora
+    mostrarToast('Gerando catálogo...', 30000);
+    try {
+      r = navigator.onLine === false
+        ? { ok: false, erro: 'Sem internet agora. Conecte e toque de novo.' }
+        : await comTempoLimite(atualizarCatalogoNaNuvem(), 30000);
+    } catch (err) { // só o tempo limite cai aqui
+      r = { ok: false, erro: 'A internet está muito fraca. Espere melhorar e toque de novo.' };
+    } finally {
+      botao.disabled = false;
+    }
+    if (!r.ok) { mostrarToast('⚠️ O catálogo NÃO foi atualizado. ' + r.erro, 7000); return; }
   }
+  const mensagem = `🌱 Olá! Confira as verduras fresquinhas da nossa horta e faça seu pedido por aqui:\n\n${linkDoCatalogo()}`;
+  const abriu = window.open(`https://wa.me/?text=${encodeURIComponent(mensagem)}`, '_blank');
+  // Se atualizar demorou, o Chrome pode barrar a abertura do WhatsApp: no segundo toque abre na hora
+  mostrarToast(abriu ? 'Catálogo atualizado e pronto para compartilhar.' : 'Catálogo atualizado! Toque de novo para abrir o WhatsApp.', abriu ? 2400 : 5000);
 });
 
 function linkDoCatalogo() {
@@ -7913,7 +8133,7 @@ function lerConfigAdubacaoDaTela() {
     base: document.getElementById('adubBase').value === 'plantprod' ? 'plantprod' : 'receita',
     ppFormula: document.getElementById('adubPlantProdFormula').value.slice(0, 20)
   };
-  localStorage.setItem(CHAVE_CONFIG_ADUBACAO, JSON.stringify(c));
+  try { localStorage.setItem(CHAVE_CONFIG_ADUBACAO, JSON.stringify(c)); } catch (e) { /* memória cheia: calcula do mesmo jeito, só não guarda */ }
   return c;
 }
 function fmtNum(n, casas) { return Number(n).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }); }
@@ -8041,7 +8261,7 @@ document.getElementById('adubSituacao').addEventListener('change', () => renderG
 document.getElementById('adubUnidade').addEventListener('change', (e) => {
   const c = carregarConfigAdubacao();
   c.unidade = e.target.value;
-  localStorage.setItem(CHAVE_CONFIG_ADUBACAO, JSON.stringify(c));
+  gravarTexto(CHAVE_CONFIG_ADUBACAO, JSON.stringify(c));
   // O que estava digitado era na unidade antiga
   document.getElementById('adubMedCe').value = '';
   document.getElementById('adubDiagnostico').innerHTML = '';
@@ -8975,7 +9195,7 @@ document.getElementById('arquivoBannerCatalogo').addEventListener('change', (e) 
         localStorage.setItem('hg_banner_local', dataUrl);
         mostrarToast('Banner atualizado! Já aparece no catálogo e nos PDFs.');
       }).catch((err) => {
-        mostrarToast('Erro ao salvar banner: ' + (err.code || err.message));
+        mostrarToast('Erro ao salvar banner: ' + (erroMemoriaCheia(err) ? explicarErroNuvem(err) : err.code || err.message));
       });
     };
     img.src = leitor.result;
@@ -9526,7 +9746,7 @@ document.getElementById('btnFecharComandoVoz').addEventListener('click', () => {
 document.getElementById('btnSalvarApiKeyVoz').addEventListener('click', () => {
   const key = document.getElementById('vozApiKey').value.trim();
   if (!key.startsWith('sk-ant-')) { mostrarToast('Chave de API inválida.'); return; }
-  localStorage.setItem(CHAVE_API_VOZ, key);
+  gravarTexto(CHAVE_API_VOZ, key);
   document.getElementById('vozApiKey').value = '';
   atualizarUiVoz();
   mostrarToast('Chave salva.');
@@ -9668,6 +9888,7 @@ function aplicarAcoesVoz(acoes) {
   const linhas = [];
 
   acoes.forEach((acao) => {
+    encerrarGravacao(); // cada ação falada vale sozinha: se uma não couber na memória, as outras ficam
     try {
       if (acao.tipo === 'venda') {
         const produtos = carregar(CHAVES.produtos);
@@ -9789,7 +10010,7 @@ function aplicarAcoesVoz(acoes) {
         linhas.push(`💬 ${acao.texto}`);
       }
     } catch (err) {
-      linhas.push('❌ Erro ao processar uma ação.');
+      linhas.push(erroMemoriaCheia(err) ? '❌ A memória do app encheu: isto não foi salvo.' : '❌ Erro ao processar uma ação.');
     }
   });
 
