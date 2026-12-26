@@ -399,6 +399,13 @@
   .fixo-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--borda); font-size: 0.86rem; }
   .fixo-item input { width: 84px; padding: 8px; text-align: center; }
   .acoes-fixo { display: flex; gap: 6px; flex-shrink: 0; }
+  .item.com-botoes { flex-wrap: wrap; }
+  .linha-orcamento { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .linha-orcamento input { min-width: 0; }
+  .linha-orcamento input[type="number"] { width: 104px; flex-shrink: 0; }
+  .rotulo { font-size: 0.8rem; color: var(--texto-suave); margin: 0 0 5px; }
+  .acoes-item { flex-basis: 100%; display: flex; gap: 8px; }
+  .acoes-item button { flex: 1; padding: 8px 10px; font-size: 0.82rem; }
   .acoes-fixo button { width: auto; padding: 7px 10px; font-size: 0.8rem; }
   .titulo-com-botao { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
   [data-tema="escuro"] ::-webkit-calendar-picker-indicator { filter: invert(1); }
@@ -427,7 +434,7 @@
 <body class="tela-inicio-ativa">
 
 <header>
-  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.23.0</span></h1>
+  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.24.0</span></h1>
   <div style="display:flex;gap:8px">
     <button id="btnComandoVoz">🎤</button>
     <button id="btnTema">🌙</button>
@@ -474,6 +481,7 @@
         </button>
         <button class="icone-item" data-ir="servicos">
           <span class="icone-app cor-servicos">🔧</span><span class="icone-legenda">Serviços</span>
+          <span class="badge-icone hidden" id="badgeServicosInicio" title="Serviços marcados para hoje">0</span>
         </button>
         <button class="icone-item" data-ir="adubacao">
           <span class="icone-app cor-adubacao">🧪</span><span class="icone-legenda">Adubação</span>
@@ -726,9 +734,22 @@
   </div>
   <p id="servDashRecebido" style="font-size:0.76rem;color:var(--texto-suave);margin:-8px 0 14px"></p>
 
-  <div class="toolbar" style="margin-bottom:12px">
+  <div class="toolbar" style="margin-bottom:8px">
     <button class="primario" id="btnNovoServico" style="width:auto;flex:1">+ Novo serviço</button>
-    <button class="fantasma" id="btnNovoMaterialServico" style="width:auto;flex:1">+ Compra de material</button>
+    <button class="fantasma" id="btnNovoOrcamento" style="width:auto;flex:1">📝 Orçamento</button>
+  </div>
+  <button class="fantasma" id="btnNovoMaterialServico" style="width:100%;margin-bottom:16px">+ Compra de material</button>
+
+  <div id="blocoServicosMarcados" class="hidden">
+    <h2 class="titulo">📅 Serviços marcados</h2>
+    <p class="sub-titulo">Só entram na conta quando você tocar em "Já fiz".</p>
+    <div class="lista" id="listaServicosMarcados" style="margin-bottom:18px"></div>
+  </div>
+
+  <div id="blocoOrcamentos" class="hidden">
+    <h2 class="titulo">📝 Orçamentos</h2>
+    <p class="sub-titulo">Não contam como dinheiro. Se o cliente aceitar, toque em "Aceitou" para marcar o serviço.</p>
+    <div class="lista" id="listaOrcamentos" style="margin-bottom:18px"></div>
   </div>
 
   <div id="blocoFiadoServicos">
@@ -746,9 +767,7 @@
   <div class="lista" id="listaMateriaisServico"></div>
 </main>
 
-<datalist id="tiposServicoSugestoes">
-  <option value="Pintura automotiva"><option value="Revitalização de farol"><option value="Polimento"><option value="Martelinho de ouro"><option value="Higienização"><option value="Outros">
-</datalist>
+<datalist id="tiposServicoSugestoes"></datalist>
 
 <!-- ===================== MODAL: SERVIÇO ===================== -->
 <div id="modalServico" class="modal-overlay hidden">
@@ -769,27 +788,75 @@
         <input type="tel" id="servicoTelefone" placeholder="DDD + número">
       </label>
     </div>
-    <div class="linha">
+    <div class="linha" style="align-items:flex-end">
       <label>Valor cobrado (R$)
         <input type="number" step="0.01" min="0" id="servicoValor">
       </label>
-      <label>Data
+      <label><span id="servicoDataRotulo">Data</span>
         <input type="date" id="servicoData">
       </label>
     </div>
-    <label>Forma de pagamento
+    <div class="atalhos-dias" id="servicoAtalhos" style="justify-content:flex-end">
+      <button type="button" class="fantasma" data-daqui="0">Hoje</button>
+      <button type="button" class="fantasma" data-daqui="1">Amanhã (marcar)</button>
+    </div>
+    <p id="servicoDataAviso" class="dica-box hidden"></p>
+    <label id="servicoFormaWrap">Forma de pagamento
       <select id="servicoForma">
         <option>Dinheiro</option><option>PIX</option><option>Cartão</option><option>Fiado</option>
       </select>
     </label>
-    <label id="servicoEntradaWrap" class="hidden">Já pagou uma parte? (R$, opcional)
+    <label id="servicoEntradaWrap" class="hidden"><span id="servicoEntradaRotulo"></span>
       <input type="number" step="0.01" min="0" id="servicoEntrada" placeholder="0,00">
     </label>
+    <p id="servicoDoOrcamento" class="dica-box hidden" style="margin-top:4px"></p>
     <p id="servicoInfoPagamentos" style="font-size:0.76rem;color:var(--texto-suave);margin:4px 0 0"></p>
     <div class="acoes">
       <button class="fantasma" id="btnCancelarServico">Cancelar</button>
       <button class="perigo hidden" id="btnExcluirServico">Excluir</button>
       <button class="primario" id="btnSalvarServico">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: ORÇAMENTO DE SERVIÇO ===================== -->
+<div id="modalOrcamento" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3 id="tituloModalOrcamento">Novo orçamento</h3>
+    <input type="hidden" id="orcamentoId">
+    <div class="linha">
+      <label>Cliente
+        <input type="text" id="orcamentoCliente" placeholder="Nome">
+      </label>
+      <label>WhatsApp
+        <input type="tel" id="orcamentoTelefone" placeholder="DDD + número">
+      </label>
+    </div>
+    <label>Carro ou peça (opcional)
+      <input type="text" id="orcamentoDescricao" placeholder="Ex: Gol prata, par de faróis">
+    </label>
+    <p class="rotulo">Serviço e valor (R$)</p>
+    <div id="orcamentoItens"></div>
+    <button type="button" class="fantasma btn-mini" id="btnMaisItemOrcamento">+ Mais um serviço</button>
+    <div class="resumo-caixa"><span>Total</span><strong id="orcamentoTotal">R$ 0,00</strong></div>
+    <div class="linha">
+      <label>Prazo (opcional)
+        <input type="text" id="orcamentoPrazo" placeholder="Ex: 2 dias">
+      </label>
+      <label>O preço vale por
+        <select id="orcamentoValidade">
+          <option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option><option value="0">Sem prazo para acabar</option>
+        </select>
+      </label>
+    </div>
+    <label>Observação (opcional)
+      <input type="text" id="orcamentoObs" placeholder="Ex: metade na entrada">
+    </label>
+    <button type="button" class="whatsapp" id="btnMandarOrcamento">📲 Salvar e mandar no WhatsApp</button>
+    <div class="acoes">
+      <button class="fantasma" id="btnCancelarOrcamento">Cancelar</button>
+      <button class="perigo hidden" id="btnExcluirOrcamento">Excluir</button>
+      <button class="primario" id="btnSalvarOrcamento">Salvar</button>
     </div>
   </div>
 </div>
@@ -2264,8 +2331,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    ============================================================ */
 
 // -------------------- ARMAZENAMENTO --------------------
-const APP_VERSION = '3.23.0';
-const CHAVES = { produtos: 'hg_produtos', clientes: 'hg_clientes', vendas: 'hg_vendas', encomendas: 'hg_encomendas', pagamentos: 'hg_pagamentos', insumos: 'hg_insumos', plantios: 'hg_plantios', tarefas: 'hg_tarefas', financeiros: 'hg_financeiros', pagamentosFinanceiros: 'hg_pagamentos_financeiros', contasFixas: 'hg_contas_fixas', contasFixasPagas: 'hg_contas_fixas_pagas', cofrinhoMov: 'hg_cofrinho_mov', gastosPessoais: 'hg_gastos_pessoais', mapaBancadas: 'hg_mapa_bancadas', pedidosProcessados: 'hg_pedidos_processados', servicos: 'hg_servicos', materiaisServicos: 'hg_materiais_servicos', pagamentosServicos: 'hg_pagamentos_servicos', medicoesSolucao: 'hg_medicoes_solucao', trocasSolucao: 'hg_trocas_solucao' };
+const APP_VERSION = '3.24.0';
+const CHAVES = { produtos: 'hg_produtos', clientes: 'hg_clientes', vendas: 'hg_vendas', encomendas: 'hg_encomendas', pagamentos: 'hg_pagamentos', insumos: 'hg_insumos', plantios: 'hg_plantios', tarefas: 'hg_tarefas', financeiros: 'hg_financeiros', pagamentosFinanceiros: 'hg_pagamentos_financeiros', contasFixas: 'hg_contas_fixas', contasFixasPagas: 'hg_contas_fixas_pagas', cofrinhoMov: 'hg_cofrinho_mov', gastosPessoais: 'hg_gastos_pessoais', mapaBancadas: 'hg_mapa_bancadas', pedidosProcessados: 'hg_pedidos_processados', servicos: 'hg_servicos', orcamentos: 'hg_orcamentos', materiaisServicos: 'hg_materiais_servicos', pagamentosServicos: 'hg_pagamentos_servicos', medicoesSolucao: 'hg_medicoes_solucao', trocasSolucao: 'hg_trocas_solucao' };
 const CATEGORIAS_GASTO_PESSOAL = ['Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Casa', 'Vestuário', 'Outros'];
 const CATEGORIAS_INSUMO = ['Sementes/Mudas', 'Nutrientes/Solução', 'Substrato', 'Energia/Água', 'Embalagens', 'Equipamentos', 'Outros'];
 const CHAVE_CONFIG_PESSOAL = 'hg_config_pessoal';
@@ -3211,8 +3278,7 @@ function cobrarClienteWhatsapp(clienteId) {
   const diasTexto = dias > 0 ? ` (em aberto há ${dias} dia${dias > 1 ? 's' : ''})` : '';
 
   const mensagem = `Olá ${cliente.nome}! Tudo bem? Passando pra lembrar do fiado da horta, que está em ${formatarMoeda(saldo)}${diasTexto}. Qualquer dia que puder acertar, me avisa. Obrigado! 🌱`;
-  const telefone = cliente.telefone.length <= 11 ? '55' + cliente.telefone : cliente.telefone;
-  window.open(`https://wa.me/${telefone}?text=${encodeURIComponent(mensagem)}`, '_blank');
+  abrirWhatsapp(cliente.telefone, mensagem);
 }
 
 function renderClientes() {
@@ -3273,6 +3339,8 @@ document.getElementById('btnEditarClienteDetalhe').addEventListener('click', () 
 document.getElementById('btnSalvarCliente').addEventListener('click', () => {
   const nome = document.getElementById('clienteNome').value.trim();
   if (!nome) { mostrarToast('Informe o nome do cliente.'); return; }
+  const telefone = conferirTelefone('clienteTelefone');
+  if (telefone === null) return;
   const idExistente = document.getElementById('clienteId').value;
   const clientes = carregar(CHAVES.clientes);
 
@@ -3281,7 +3349,7 @@ document.getElementById('btnSalvarCliente').addEventListener('click', () => {
     ...(existente || {}), // mantém o pedido fixo e o que mais estiver guardado
     id: idExistente || gerarId(),
     nome,
-    telefone: document.getElementById('clienteTelefone').value.trim().replace(/\D/g, '')
+    telefone
   };
   const idx = clientes.findIndex((c) => c.id === cliente.id);
   if (idx >= 0) clientes[idx] = cliente; else clientes.push(cliente);
@@ -3420,9 +3488,8 @@ document.getElementById('btnContaFiadoTexto').addEventListener('click', () => {
   const cliente = carregar(CHAVES.clientes).find((c) => c.id === document.getElementById('modalDetalheCliente').dataset.clienteId);
   if (!cliente || !contaDoFiado(cliente)) return;
   garantirDadosDocumentos(async () => {
-    const mensagem = await textoContaFiado(cliente);
     // Sem telefone no cadastro, o WhatsApp abre para escolher a pessoa
-    window.open(`https://wa.me/${telefoneWhats(cliente.telefone)}?text=${encodeURIComponent(mensagem)}`, '_blank');
+    abrirWhatsapp(cliente.telefone, await textoContaFiado(cliente));
   });
 });
 [['btnContaFiadoPdf', 'enviar'], ['btnContaFiadoImagem', 'imagem']].forEach(([id, modo]) => {
@@ -3445,8 +3512,7 @@ document.getElementById('btnEnviarExtrato').addEventListener('click', () => {
   if (eventos.length === 0) { mostrarToast('Esse cliente não tem movimentação de fiado ainda.'); return; }
 
   garantirDadosDocumentos(async () => {
-    const mensagem = await textoExtratoWhatsapp(cliente, vendasFiado, pagamentos);
-    window.open(`https://wa.me/${telefoneWhats(cliente.telefone)}?text=${encodeURIComponent(mensagem)}`, '_blank');
+    abrirWhatsapp(cliente.telefone, await textoExtratoWhatsapp(cliente, vendasFiado, pagamentos));
   });
 });
 
@@ -3849,7 +3915,8 @@ function textoDia(dia) {
   return perto ? `${perto}, ${semana} ${data}` : `${semana}, ${data}`;
 }
 function atualizarBadgesEncomendas() {
-  [['badgeEncomendasInicio', encomendasAte(hojeISO()).length], ['badgeEncomendasVendas', encomendasAte().length]].forEach(([id, n]) => {
+  const servicosDeHoje = carregar(CHAVES.servicos).filter((s) => servicoMarcado(s) && s.data <= hojeISO()).length;
+  [['badgeEncomendasInicio', encomendasAte(hojeISO()).length], ['badgeEncomendasVendas', encomendasAte().length], ['badgeServicosInicio', servicosDeHoje]].forEach(([id, n]) => {
     const el = document.getElementById(id);
     el.textContent = n;
     el.classList.toggle('hidden', n === 0);
@@ -4029,9 +4096,7 @@ function enviarComprovanteVenda(id) {
   if (!venda) return;
   const cliente = venda.clienteId ? carregar(CHAVES.clientes).find((c) => c.id === venda.clienteId) : null;
   garantirDadosDocumentos(async () => {
-    const texto = await textoComprovanteWhatsapp(venda, cliente);
-    const tel = cliente ? telefoneWhats(cliente.telefone) : '';
-    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank');
+    abrirWhatsapp(cliente ? cliente.telefone : '', await textoComprovanteWhatsapp(venda, cliente));
   });
 }
 document.getElementById('btnComprovanteVenda').addEventListener('click', () => enviarComprovanteVenda(document.getElementById('vendaDetalheId').value));
@@ -5020,7 +5085,7 @@ function avisarTarefaWhatsapp(id) {
     return;
   }
   const mensagem = `Oi ${t.responsavel || responsavel.nome}! Passando a tarefa: "${t.titulo}", prazo ${formatarDataBR(t.dataPrevista)}. ${t.observacao ? 'Obs: ' + t.observacao : ''}`;
-  window.open(`https://wa.me/${deOutra ? '' : telefoneWhats(responsavel.telefone)}?text=${encodeURIComponent(mensagem)}`, '_blank');
+  abrirWhatsapp(deOutra ? '' : responsavel.telefone, mensagem);
 }
 
 // -------------------- CONFIGURAR RESPONSÁVEL PADRÃO --------------------
@@ -5033,10 +5098,9 @@ function abrirResponsavel() {
 document.getElementById('btnConfigResponsavel').addEventListener('click', abrirResponsavel);
 document.getElementById('btnCancelarResponsavel').addEventListener('click', () => document.getElementById('modalResponsavel').classList.add('hidden'));
 document.getElementById('btnSalvarResponsavel').addEventListener('click', () => {
-  salvarResponsavel({
-    nome: document.getElementById('respNome').value.trim(),
-    telefone: document.getElementById('respTelefone').value.trim().replace(/\D/g, '')
-  });
+  const telefone = conferirTelefone('respTelefone');
+  if (telefone === null) return;
+  salvarResponsavel({ nome: document.getElementById('respNome').value.trim(), telefone });
   document.getElementById('modalResponsavel').classList.add('hidden');
   mostrarToast('Responsável salvo.');
 });
@@ -6103,9 +6167,9 @@ function renderFechamento() {
 
   // Dinheiro que mexe no bolso no mesmo dia, mas não é venda da horta
   const doDia = (chave) => carregar(chave).filter((x) => diaDe(x.data) === dia);
-  const gastos = somarCampo(doDia(CHAVES.insumos), 'valor');
-  const servicos = arred(somarCampo(doDia(CHAVES.servicos).filter((s) => s.formaPagamento !== 'Fiado'), 'valor') + somarCampo(doDia(CHAVES.pagamentosServicos), 'valor'), 2);
-  const fora = [gastos > 0 && `gastou ${formatarMoeda(gastos)} em Insumos`, servicos > 0 && `recebeu ${formatarMoeda(servicos)} de serviços extras`].filter(Boolean).join(' e ');
+  const gastos = [[somarCampo(doDia(CHAVES.insumos), 'valor'), 'em Insumos'], [somarCampo(doDia(CHAVES.materiaisServicos), 'valor'), 'em material de serviço']].filter(([v]) => v > 0);
+  const servicos = arred(somarCampo(doDia(CHAVES.servicos).filter((s) => s.formaPagamento !== 'Fiado' && !servicoMarcado(s)), 'valor') + somarCampo(doDia(CHAVES.pagamentosServicos), 'valor'), 2);
+  const fora = [gastos.length && `gastou ${gastos.map(([v, onde]) => `${formatarMoeda(v)} ${onde}`).join(' e ')}`, servicos > 0 && `recebeu ${formatarMoeda(servicos)} de serviços extras`].filter(Boolean).join(gastos.length > 1 ? ', e ' : ' e ');
   if (fora) partes.push(`<p class="sub-titulo" style="margin:0 0 12px" id="fechamentoFora">Neste dia você também ${fora}. Isso não está na conta acima.</p>`);
 
   const el = document.getElementById('fechamentoConteudo');
@@ -6152,8 +6216,19 @@ document.getElementById('btnFechamentoWhatsapp').addEventListener('click', () =>
 function pagamentosDoServico(servicoId) {
   return carregar(CHAVES.pagamentosServicos).filter((p) => p.servicoId === servicoId);
 }
+// Serviço marcado: ainda vai ser feito. Não conta como feito, nem como dinheiro, nem como dívida até você tocar em "Já fiz".
+// (A entrada que o cliente já deu conta, porque esse dinheiro entrou de verdade.)
+// Os que a versão antiga lançou com data à frente não têm a marca: também esperam o seu "Já fiz".
+const DIA_DA_MARCA = '2026-12-26';
+function servicoMarcado(s) {
+  if ('marcado' in s) return s.marcado;
+  const data = s.data || '';
+  if (data <= DIA_DA_MARCA) return false;
+  const criado = diaDeCriacao(s.id);
+  return data > hojeISO() || (!!criado && data > criado);
+}
 function saldoServico(s) {
-  if (s.formaPagamento !== 'Fiado') return 0;
+  if (s.formaPagamento !== 'Fiado' || servicoMarcado(s)) return 0;
   const pago = pagamentosDoServico(s.id).reduce((t, p) => t + p.valor, 0);
   return Math.max(0, s.valor - pago);
 }
@@ -6162,7 +6237,7 @@ function totalFiadoServicos() {
 }
 // Dinheiro que realmente entrou no mês (à vista + fiado recebido) menos material do mês.
 function recebidoServicosMes(mes) {
-  const aVista = carregar(CHAVES.servicos).filter((s) => s.formaPagamento !== 'Fiado' && (s.data || '').slice(0, 7) === mes).reduce((t, s) => t + s.valor, 0);
+  const aVista = carregar(CHAVES.servicos).filter((s) => s.formaPagamento !== 'Fiado' && !servicoMarcado(s) && (s.data || '').slice(0, 7) === mes).reduce((t, s) => t + s.valor, 0);
   const fiadoRecebido = carregar(CHAVES.pagamentosServicos).filter((p) => (p.data || '').slice(0, 7) === mes).reduce((t, p) => t + p.valor, 0);
   return aVista + fiadoRecebido;
 }
@@ -6172,13 +6247,76 @@ function materialServicosMes(mes) {
 function lucroServicosCaixaMes(mes) {
   return recebidoServicosMes(mes) - materialServicosMes(mes);
 }
+// Número para o link do WhatsApp. Sem o DDD (menos de 10 números) o link abriria outra pessoa:
+// volta vazio, e aí o WhatsApp abre para escolher o contato.
 function telefoneWhats(tel) {
-  const d = String(tel || '').replace(/\D/g, '');
-  if (!d) return '';
+  const d = soDigitos(tel).replace(/^0+/, '');
+  if (d.length < 10) return '';
   return d.length <= 11 ? '55' + d : d;
 }
+// Volta true se abriu. (O navegador não abre quando o toque no botão já faz tempo, como depois de uma pergunta demorada.)
+function abrirWhatsapp(telefone, mensagem, avisoSemNumero = '') {
+  const numero = telefoneWhats(telefone);
+  const aviso = numero ? '' : soDigitos(telefone) ? 'Este número está sem o DDD: escolha a pessoa na lista e depois corrija o cadastro.' : avisoSemNumero;
+  const janela = window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`, '_blank');
+  if (!janela) mostrarToast('O WhatsApp não abriu. Toque no botão de novo.', 5000);
+  else if (aviso) mostrarToast(aviso, 6000);
+  return !!janela;
+}
+// O DDD que mais aparece nos seus cadastros
+function dddDaRegiao() {
+  const vezes = {};
+  [carregarConfigPessoal().telefoneDocs, carregarResponsavel().telefone, ...[CHAVES.clientes, CHAVES.servicos, CHAVES.orcamentos].flatMap((k) => carregar(k).map((x) => x.telefone))].forEach((t) => {
+    const d = telefoneSemPais(t);
+    if (d.length === 10 || d.length === 11) vezes[d.slice(0, 2)] = (vezes[d.slice(0, 2)] || 0) + 1;
+  });
+  return (Object.entries(vezes).sort((a, b) => b[1] - a[1])[0] || [''])[0];
+}
+// Confere o WhatsApp digitado antes de salvar. Volta só os números; null = é para corrigir primeiro.
+function conferirTelefone(idCampo) {
+  const campo = document.getElementById(idCampo), d = soDigitos(campo.value).replace(/^0+/, ''), ddd = dddDaRegiao();
+  if (!d || (d.length >= 10 && d.length <= 15)) return d;
+  if (ddd && (d.length === 8 || d.length === 9)) {
+    if (confirm(`Faltou o DDD no WhatsApp.\n\nÉ ${formatarTelefone(ddd + d)}?\n\nOK = usar o ${ddd}.\nCancelar = corrigir o número.`)) { campo.value = formatarTelefone(ddd + d); return ddd + d; }
+  } else mostrarToast(d.length > 15 ? 'O WhatsApp está com números demais. Confira.' : 'O WhatsApp precisa do DDD e do número completo. Ex: 77 99999-8888', 4500);
+  campo.focus();
+  return null;
+}
 function nomeServico(s) {
-  return s.tipo + (s.descricao ? ' — ' + s.descricao : '');
+  return maiuscula(s.tipo) + (s.descricao ? ' — ' + s.descricao : '');
+}
+
+// Tipos que o app sugere e os que você já usou. "polimento" e "Polimento" são o mesmo tipo.
+const TIPOS_SERVICO = ['Pintura automotiva', 'Revitalização de farol', 'Polimento', 'Martelinho de ouro', 'Higienização', 'Outros'];
+function nomeDosItens(itens) { return itens.map((i) => i.nome).join(' + '); }
+// Serviço que veio de um orçamento com mais de um item: cada tipo fica com a sua parte (com desconto, na mesma proporção)
+function partesDoServico(s) {
+  const itens = (s.orcamento && s.orcamento.itens) || [], total = somarCampo(itens, 'valor');
+  if (itens.length < 2 || !total || nomeDosItens(itens) !== s.tipo) return [{ nome: s.tipo || 'Outros', valor: s.valor }];
+  let resto = s.valor;
+  return itens.map((i, n) => {
+    const valor = n === itens.length - 1 ? resto : arred(s.valor * i.valor / total, 2);
+    resto = arred(resto - valor, 2);
+    return { nome: i.nome, valor };
+  });
+}
+function tiposDeServico() {
+  const tipos = new Map(TIPOS_SERVICO.map((nome) => [normalizarCultura(nome), { nome, vezes: 0 }]));
+  [...carregar(CHAVES.servicos).flatMap(partesDoServico), ...carregar(CHAVES.orcamentos).flatMap((o) => o.itens || [])].forEach((i) => {
+    const chave = normalizarCultura(i.nome);
+    if (!chave) return;
+    if (!tipos.has(chave)) tipos.set(chave, { nome: maiuscula(String(i.nome).trim()), vezes: 0 });
+    tipos.get(chave).vezes++;
+  });
+  return tipos;
+}
+function tipoServicoPadrao(texto) {
+  const limpo = String(texto || '').trim(), igual = tiposDeServico().get(normalizarCultura(limpo));
+  return igual ? igual.nome : maiuscula(limpo);
+}
+function atualizarSugestoesTipos() {
+  const tipos = [...tiposDeServico().values()].sort((a, b) => b.vezes - a.vezes).slice(0, 30);
+  document.getElementById('tiposServicoSugestoes').innerHTML = tipos.map((t) => `<option value="${escapeHTML(t.nome)}">`).join('');
 }
 
 function mesServicosSelecionado() {
@@ -6190,7 +6328,7 @@ function mesServicosSelecionado() {
 function renderServicos() {
   const mes = mesServicosSelecionado();
   const servicos = carregar(CHAVES.servicos);
-  const doMes = servicos.filter((s) => (s.data || '').slice(0, 7) === mes).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+  const doMes = servicos.filter((s) => (s.data || '').slice(0, 7) === mes && !servicoMarcado(s)).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const materiais = carregar(CHAVES.materiaisServicos).filter((m) => (m.data || '').slice(0, 7) === mes).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
 
   const entradas = doMes.reduce((t, s) => t + s.valor, 0);
@@ -6208,29 +6346,35 @@ function renderServicos() {
     ? `Dinheiro que entrou de fato no mês: ${formatarMoeda(recebido)} (é esse valor, menos o material, que vai pra Minha Renda).`
     : '';
 
+  renderServicosMarcados(servicos.filter(servicoMarcado));
+  renderOrcamentos();
+
   // Quem me deve
   const abertos = servicos.map((s) => ({ ...s, saldo: saldoServico(s) })).filter((s) => s.saldo > 0.009).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
   document.getElementById('blocoFiadoServicos').style.display = abertos.length ? '' : 'none';
   document.getElementById('listaFiadoServicos').innerHTML = abertos.map((s) => {
-    const dias = Math.floor((Date.now() - new Date(s.data + 'T12:00:00')) / 86400000);
-    return `<div class="item">
+    const dias = diasDesde(s.data);
+    return `<div class="item com-botoes" style="cursor:default">
       <div class="info"><strong>${escapeHTML(s.cliente || 'Sem nome')}</strong><small>${escapeHTML(nomeServico(s))} · ${formatarDataBR(s.data)}${dias > 0 ? ` · há ${dias} dia${dias > 1 ? 's' : ''}` : ''}</small></div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
-        <div class="valor-direita" style="color:var(--vermelho)">${formatarMoeda(s.saldo)}</div>
-        <div style="display:flex;gap:6px">
-          ${s.telefone ? `<button type="button" class="fantasma" style="width:auto;padding:4px 8px;font-size:0.75rem" onclick="cobrarServicoWhatsapp('${s.id}')">💬 Cobrar</button>` : ''}
-          <button type="button" class="primario" style="width:auto;padding:4px 8px;font-size:0.75rem" onclick="abrirModalReceberServico('${s.id}')">Receber</button>
-        </div>
+      <div class="valor-direita" style="color:var(--vermelho)">${formatarMoeda(s.saldo)}</div>
+      <div class="acoes-item">
+        <button type="button" class="fantasma" onclick="cobrarServicoWhatsapp('${s.id}')">💬 Cobrar</button>
+        <button type="button" class="primario" onclick="abrirModalReceberServico('${s.id}')">Receber</button>
       </div>
     </div>`;
   }).join('');
 
   // Resumo por tipo
-  const porTipo = {};
-  doMes.forEach((s) => { const k = s.tipo || 'Outros'; porTipo[k] = porTipo[k] || { qtd: 0, total: 0 }; porTipo[k].qtd++; porTipo[k].total += s.valor; });
-  const tipos = Object.entries(porTipo).sort((a, b) => b[1].total - a[1].total);
-  document.getElementById('resumoTiposServico').innerHTML = tipos.length ? tipos.map(([t, v]) => `<div class="item">
-      <div class="info"><strong>${escapeHTML(t)}</strong><small>${v.qtd} serviço${v.qtd > 1 ? 's' : ''} · média ${formatarMoeda(v.total / v.qtd)}</small></div>
+  const porTipo = new Map(), nomesTipos = tiposDeServico();
+  doMes.flatMap(partesDoServico).forEach((i) => {
+    const k = normalizarCultura(i.nome), v = porTipo.get(k) || { nome: (nomesTipos.get(k) || i).nome, qtd: 0, total: 0 };
+    v.qtd++;
+    v.total += i.valor;
+    porTipo.set(k, v);
+  });
+  const tipos = [...porTipo.values()].sort((a, b) => b.total - a.total);
+  document.getElementById('resumoTiposServico').innerHTML = tipos.length ? tipos.map((v) => `<div class="item">
+      <div class="info"><strong>${escapeHTML(v.nome)}</strong><small>${v.qtd} serviço${v.qtd > 1 ? 's' : ''} · média ${formatarMoeda(v.total / v.qtd)}</small></div>
       <div class="valor-direita">${formatarMoeda(v.total)}</div>
     </div>`).join('') : '<p class="vazio">Nenhum serviço neste mês.</p>';
 
@@ -6252,30 +6396,212 @@ function renderServicos() {
 }
 document.getElementById('servicosMes').addEventListener('change', renderServicos);
 
-// ---- Modal serviço ----
-function atualizarCampoEntradaServico() {
-  const ehFiado = document.getElementById('servicoForma').value === 'Fiado';
-  const editando = !!document.getElementById('servicoId').value;
-  document.getElementById('servicoEntradaWrap').classList.toggle('hidden', !ehFiado || editando);
+function renderServicosMarcados(marcados) {
+  const hoje = hojeISO(), lista = document.getElementById('listaServicosMarcados');
+  document.getElementById('blocoServicosMarcados').classList.toggle('hidden', !marcados.length);
+  lista.innerHTML = marcados.sort((a, b) => a.data.localeCompare(b.data)).map((s) => {
+    const entrada = somarCampo(pagamentosDoServico(s.id), 'valor'), dia = textoDia(s.data);
+    return `<div class="item com-botoes" data-servico="${s.id}">
+      <div class="info"><strong>${escapeHTML(nomeServico(s))}</strong>
+        <small class="${s.data < hoje ? 'aviso-atraso' : ''}">${s.data < hoje ? `⏰ Era para ${dia}: já fez?` : maiuscula(dia)}</small>
+        ${s.cliente || entrada > 0 ? `<small class="linha-extra">${[s.cliente && escapeHTML(s.cliente), entrada > 0 && `já deu ${formatarMoeda(entrada)} de entrada`].filter(Boolean).join(' · ')}</small>` : ''}</div>
+      <div class="valor-direita">${formatarMoeda(s.valor)}</div>
+      <div class="acoes-item"><button type="button" class="fantasma">Mudar</button><button type="button" class="primario" data-ja-fiz="${s.id}">Já fiz</button></div>
+    </div>`;
+  }).join('');
+  lista.querySelectorAll('[data-servico]').forEach((el) => el.addEventListener('click', (ev) => abrirModalServico(el.dataset.servico, ev.target.dataset.jaFiz ? 'feito' : 'marcado')));
 }
-document.getElementById('servicoForma').addEventListener('change', atualizarCampoEntradaServico);
 
-function abrirModalServico(id) {
-  document.getElementById('servicoId').value = id || '';
-  const s = id ? carregar(CHAVES.servicos).find((x) => x.id === id) : null;
-  document.getElementById('tituloModalServico').textContent = s ? 'Editar serviço' : 'Novo serviço';
-  document.getElementById('servicoTipo').value = s ? s.tipo : '';
-  document.getElementById('servicoDescricao').value = s ? (s.descricao || '') : '';
-  document.getElementById('servicoCliente').value = s ? (s.cliente || '') : '';
-  document.getElementById('servicoTelefone').value = s ? (s.telefone || '') : '';
-  document.getElementById('servicoValor').value = s ? s.valor : '';
-  document.getElementById('servicoData').value = s ? s.data : hojeISO();
-  document.getElementById('servicoForma').value = s ? s.formaPagamento : 'Dinheiro';
+// ---- Orçamentos ----
+// Preço que você passou antes do serviço: não é dinheiro nem dívida. Quando o cliente aceita, vira serviço marcado.
+const ORCAMENTOS_A_VISTA = 4;
+let verTodosOrcamentos = false;
+function totalOrcamento(o) { return somarCampo(o.itens, 'valor'); }
+// Último dia do preço ('' = sem prazo para acabar), contado do dia em que você mandou
+function orcamentoValeAte(o) {
+  if (!(o.dias > 0)) return '';
+  const d = new Date((o.enviadoEm || o.data) + 'T12:00:00');
+  d.setDate(d.getDate() + o.dias);
+  return dataLocalISO(d);
+}
+function orcamentoVenceu(o) { return !!o.enviadoEm && o.dias > 0 && orcamentoValeAte(o) < hojeISO(); }
+function textoOrcamento(o) {
+  const vale = orcamentoValeAte(o);
+  return [
+    `Olá, ${o.cliente}! Segue o orçamento:`,
+    [`🧾 *Orçamento*${o.descricao ? ` – ${o.descricao}` : ''}`, ...o.itens.map((i) => `• ${i.nome}: ${formatarMoeda(i.valor)}`), `*Total: ${formatarMoeda(totalOrcamento(o))}*`].join('\n'),
+    [o.prazo && `Prazo: ${o.prazo}`, o.observacao && `Obs: ${o.observacao}`, vale && `Este preço vale até ${formatarDataBR(vale)}.`].filter(Boolean).join('\n'),
+    'Se estiver de acordo, é só me responder aqui. 👍'
+  ].filter(Boolean).join('\n\n');
+}
+function renderOrcamentos() {
+  const lista = document.getElementById('listaOrcamentos'), dia = (o) => o.enviadoEm || o.data, curta = (d) => formatarDataBR(d).slice(0, 5);
+  const todos = carregar(CHAVES.orcamentos).reverse().sort((a, b) => dia(b).localeCompare(dia(a)));
+  const mostrar = verTodosOrcamentos ? todos : todos.slice(0, ORCAMENTOS_A_VISTA);
+  document.getElementById('blocoOrcamentos').classList.toggle('hidden', !todos.length);
+  lista.innerHTML = mostrar.map((o) => {
+    const vale = curta(orcamentoValeAte(o)), venceu = orcamentoVenceu(o);
+    return `<div class="item com-botoes" data-orcamento="${o.id}">
+      <div class="info"><strong>${escapeHTML(o.cliente)}</strong>
+        <small>${escapeHTML([nomeDosItens(o.itens), o.descricao].filter(Boolean).join(' — '))}</small>
+        <small class="${venceu ? 'aviso-atraso' : 'linha-extra'}">${venceu ? `⏰ O preço valia até ${vale}` : o.enviadoEm ? `Mandado em ${curta(o.enviadoEm)}${o.dias > 0 ? ` · vale até ${vale}` : ''}` : 'Ainda não foi mandado'}</small></div>
+      <div class="valor-direita">${formatarMoeda(totalOrcamento(o))}</div>
+      <div class="acoes-item"><button type="button" class="fantasma" data-faz="mandar">📲 ${o.enviadoEm ? 'Mandar de novo' : 'Mandar'}</button><button type="button" class="primario" data-faz="aceitou">✅ Aceitou</button></div>
+    </div>`;
+  }).join('') + (todos.length > mostrar.length ? `<button type="button" class="fantasma" id="btnVerTodosOrcamentos">Ver todos os orçamentos (${todos.length})</button>` : '');
+  lista.querySelectorAll('[data-orcamento]').forEach((el) => el.addEventListener('click', (ev) => {
+    const id = el.dataset.orcamento, faz = ev.target.dataset.faz;
+    if (faz === 'mandar') mandarOrcamento(id); else if (faz === 'aceitou') aceitarOrcamento(id); else abrirModalOrcamento(id);
+  }));
+  const verTodos = document.getElementById('btnVerTodosOrcamentos');
+  if (verTodos) verTodos.addEventListener('click', () => { verTodosOrcamentos = true; renderOrcamentos(); });
+}
+function abrirModalOrcamento(id) {
+  const o = carregar(CHAVES.orcamentos).find((x) => x.id === id) || { itens: [], dias: 15 };
+  document.getElementById('tituloModalOrcamento').textContent = o.id ? 'Editar orçamento' : 'Novo orçamento';
+  Object.entries({ Id: o.id, Cliente: o.cliente, Telefone: o.telefone, Descricao: o.descricao, Prazo: o.prazo, Obs: o.observacao, Validade: String(o.dias) })
+    .forEach(([campo, valor]) => { document.getElementById('orcamento' + campo).value = valor || ''; });
+  document.getElementById('orcamentoItens').innerHTML = '';
+  (o.itens.length ? o.itens : [{}]).forEach(porLinhaOrcamento);
+  document.getElementById('btnExcluirOrcamento').classList.toggle('hidden', !o.id);
+  somarOrcamento();
+  atualizarSugestoesTipos();
+  document.getElementById('modalOrcamento').classList.remove('hidden');
+  document.querySelector('#modalOrcamento .modal-box').scrollTop = 0;
+}
+function porLinhaOrcamento(item) {
+  const linha = document.createElement('div');
+  linha.className = 'linha-orcamento';
+  linha.innerHTML = `<input type="text" list="tiposServicoSugestoes" placeholder="Ex: Polimento" aria-label="Serviço">
+    <input type="number" step="0.01" min="0" placeholder="0,00" aria-label="Valor">
+    <button type="button" class="perigo btn-mini" title="Tirar esta linha" aria-label="Tirar esta linha">🗑️</button>`;
+  const [nome, valor] = linha.querySelectorAll('input');
+  nome.value = item.nome || '';
+  valor.value = item.valor || '';
+  valor.addEventListener('input', somarOrcamento);
+  linha.querySelector('button').addEventListener('click', () => {
+    linha.remove();
+    if (!document.querySelector('#orcamentoItens .linha-orcamento')) porLinhaOrcamento({});
+    somarOrcamento();
+  });
+  document.getElementById('orcamentoItens').appendChild(linha);
+  return nome;
+}
+function linhasDoOrcamento() {
+  return [...document.querySelectorAll('#orcamentoItens .linha-orcamento')].map((linha) => {
+    const [nome, valor] = linha.querySelectorAll('input');
+    return { nome: nome.value.trim(), valor: Math.max(0, arred(parseFloat(valor.value) || 0, 2)) };
+  }).filter((i) => i.nome || i.valor);
+}
+function somarOrcamento() { document.getElementById('orcamentoTotal').textContent = formatarMoeda(somarCampo(linhasDoOrcamento(), 'valor')); }
+function salvarOrcamento(mandar) {
+  const campo = (nome) => document.getElementById('orcamento' + nome).value.trim();
+  const cliente = campo('Cliente'), itens = linhasDoOrcamento().map((i) => ({ ...i, nome: tipoServicoPadrao(i.nome) }));
+  if (!cliente) { mostrarToast('Informe o nome do cliente.'); return; }
+  if (!itens.length || itens.some((i) => !i.nome || !i.valor)) { mostrarToast('Cada linha precisa do serviço e do valor.', 3500); return; }
+  const telefone = conferirTelefone('orcamentoTelefone');
+  if (telefone === null) return;
+  const lista = carregar(CHAVES.orcamentos), idx = lista.findIndex((o) => o.id === campo('Id')), antes = lista[idx];
+  const o = { data: hojeISO(), enviadoEm: '', ...antes, id: campo('Id') || gerarId(), cliente, telefone, descricao: campo('Descricao'), itens, prazo: campo('Prazo'), observacao: campo('Obs'), dias: Number(campo('Validade')) };
+  if (antes && textoOrcamento(antes) !== textoOrcamento(o)) o.enviadoEm = ''; // mudou: o cliente ainda não recebeu este
+  if (antes) lista[idx] = o; else lista.push(o);
+  salvar(CHAVES.orcamentos, lista);
+  document.getElementById('modalOrcamento').classList.add('hidden');
+  if (mandar) mandarOrcamento(o.id, true);
+  else {
+    renderServicos();
+    mostrarToast(o.enviadoEm ? 'Orçamento salvo.' : 'Orçamento salvo. Ele ainda não foi mandado.', 3500);
+  }
+  document.getElementById('blocoOrcamentos').scrollIntoView({ block: 'nearest' });
+}
+// Mandar de novo mantém o último dia do preço. Só volta a contar do zero quando o orçamento mudou ou venceu.
+function mandarOrcamento(id, contarDeHoje) {
+  const lista = carregar(CHAVES.orcamentos), o = lista.find((x) => x.id === id);
+  if (!o) return;
+  const venceu = orcamentoVenceu(o);
+  if (venceu && !contarDeHoje && !confirm(`O preço deste orçamento valia até ${formatarDataBR(orcamentoValeAte(o))}.\n\nOK = mandar de novo com o mesmo preço, valendo mais ${o.dias} dias.\nCancelar = não mandar.`)) return;
+  if (venceu || contarDeHoje || !o.enviadoEm) o.enviadoEm = hojeISO();
+  if (abrirWhatsapp(o.telefone, textoOrcamento(o), 'Este orçamento está sem o WhatsApp do cliente: escolha a pessoa na lista.')) salvar(CHAVES.orcamentos, lista);
+  renderServicos();
+}
+function aceitarOrcamento(id) {
+  const o = carregar(CHAVES.orcamentos).find((x) => x.id === id);
+  if (o) preencherModalServico({ tipo: nomeDosItens(o.itens), descricao: o.descricao, cliente: o.cliente, telefone: o.telefone, valor: totalOrcamento(o), orcamento: o }, 'marcado', id);
+}
+// O orçamento aceito sai da lista. Os itens, o prazo e a observação ficam guardados dentro do serviço.
+function tirarOrcamentoAceito(id, servico) {
+  const lista = carregar(CHAVES.orcamentos), o = lista.find((x) => x.id === id);
+  if (!o) { mostrarToast('Este orçamento não está mais na lista: já foi aceito ou apagado.', 4500); return false; }
+  servico.orcamento = { itens: o.itens, prazo: o.prazo, observacao: o.observacao };
+  salvar(CHAVES.orcamentos, lista.filter((x) => x.id !== id));
+  return true;
+}
+document.getElementById('btnNovoOrcamento').addEventListener('click', () => abrirModalOrcamento(''));
+document.getElementById('btnCancelarOrcamento').addEventListener('click', () => document.getElementById('modalOrcamento').classList.add('hidden'));
+document.getElementById('btnMaisItemOrcamento').addEventListener('click', () => porLinhaOrcamento({}).focus());
+document.getElementById('btnSalvarOrcamento').addEventListener('click', () => salvarOrcamento(false));
+document.getElementById('btnMandarOrcamento').addEventListener('click', () => salvarOrcamento(true));
+document.getElementById('btnExcluirOrcamento').addEventListener('click', () => {
+  if (!confirm(`Excluir o orçamento de ${document.getElementById('orcamentoCliente').value.trim() || 'cliente sem nome'}?`)) return;
+  salvar(CHAVES.orcamentos, carregar(CHAVES.orcamentos).filter((x) => x.id !== document.getElementById('orcamentoId').value));
+  document.getElementById('modalOrcamento').classList.add('hidden');
+  renderServicos();
+  mostrarToast('Orçamento excluído.');
+});
+
+// ---- Modal serviço ----
+// A janela tem três jeitos (dataset.modo): '' = lançar ou editar um serviço feito; 'marcado' = ainda vai fazer;
+// 'feito' = acabou de fazer um que estava marcado. Escolher um dia que ainda não chegou também deixa marcado.
+function formServicoMarcado() {
+  const modo = document.getElementById('modalServico').dataset.modo;
+  return modo === 'marcado' || (modo !== 'feito' && document.getElementById('servicoData').value > hojeISO());
+}
+function atualizarFormServico() {
+  const modo = document.getElementById('modalServico').dataset.modo, id = document.getElementById('servicoId').value;
+  const marcado = formServicoMarcado(), dia = document.getElementById('servicoData').value || hojeISO();
+  const ehFiado = document.getElementById('servicoForma').value === 'Fiado', aviso = document.getElementById('servicoDataAviso');
+  document.getElementById('servicoDataRotulo').textContent = marcado ? 'Vai fazer em' : 'Data';
+  document.getElementById('servicoAtalhos').classList.toggle('hidden', modo === 'feito');
+  marcarAtalhosDia('servicoAtalhos', dia);
+  aviso.classList.toggle('hidden', !marcado);
+  aviso.textContent = `📅 Fica marcado para ${textoDia(dia)}. Só entra na conta quando você tocar em "Já fiz".`;
+  document.getElementById('servicoFormaWrap').classList.toggle('hidden', marcado);
+  document.getElementById('servicoEntradaWrap').classList.toggle('hidden', !marcado && !(ehFiado && (!id || modo === 'feito')));
+  document.getElementById('servicoEntradaRotulo').textContent = marcado ? 'Recebeu entrada hoje? (R$, opcional)'
+    : id && pagamentosDoServico(id).length ? 'Pagou mais uma parte? (R$, opcional)' : 'Já pagou uma parte? (R$, opcional)';
+}
+document.getElementById('servicoForma').addEventListener('change', atualizarFormServico);
+ligarAtalhosDia('servicoAtalhos', 'servicoData', atualizarFormServico);
+
+function abrirModalServico(id, modo) {
+  const s = id ? carregar(CHAVES.servicos).find((x) => x.id === id) : null, hoje = hojeISO();
+  // Fez antes do dia marcado: a data é a de hoje
+  preencherModalServico(s ? { ...s, data: modo === 'feito' && s.data > hoje ? hoje : s.data } : {}, modo || (s && servicoMarcado(s) ? 'marcado' : ''));
+}
+function preencherModalServico(s, modo, orcamentoId) {
+  const janela = document.getElementById('modalServico');
+  janela.dataset.modo = modo;
+  janela.dataset.orcamento = orcamentoId || '';
+  document.getElementById('servicoId').value = s.id || '';
+  document.getElementById('tituloModalServico').textContent = orcamentoId ? 'Cliente aceitou: marcar o serviço' : modo === 'feito' ? 'Serviço feito: como recebeu?' : modo ? 'Serviço marcado' : s.id ? 'Editar serviço' : 'Novo serviço';
+  document.getElementById('servicoTipo').value = s.tipo || '';
+  document.getElementById('servicoDescricao').value = s.descricao || '';
+  document.getElementById('servicoCliente').value = s.cliente || '';
+  document.getElementById('servicoTelefone').value = s.telefone || '';
+  document.getElementById('servicoValor').value = s.valor || '';
+  document.getElementById('servicoData').max = modo === 'feito' ? hojeISO() : '';
+  document.getElementById('servicoData').value = s.data || hojeISO();
+  document.getElementById('servicoForma').value = (!s.marcado && s.formaPagamento) || 'Dinheiro';
   document.getElementById('servicoEntrada').value = '';
-  renderPagamentosServicoModal(s ? s.id : null);
-  document.getElementById('btnExcluirServico').classList.toggle('hidden', !s);
-  atualizarCampoEntradaServico();
-  document.getElementById('modalServico').classList.remove('hidden');
+  renderPagamentosServicoModal(s.id || null);
+  const o = s.orcamento, doOrcamento = document.getElementById('servicoDoOrcamento');
+  doOrcamento.classList.toggle('hidden', !o);
+  doOrcamento.textContent = o ? '📝 Do orçamento: ' + [...o.itens.map((i) => `${i.nome} ${formatarMoeda(i.valor)}`), o.prazo && `prazo: ${o.prazo}`, o.observacao].filter(Boolean).join(' · ') : '';
+  document.getElementById('btnExcluirServico').classList.toggle('hidden', !s.id);
+  atualizarSugestoesTipos();
+  atualizarFormServico();
+  janela.classList.remove('hidden');
+  janela.querySelector('.modal-box').scrollTop = 0;
 }
 function renderPagamentosServicoModal(servicoId) {
   const el = document.getElementById('servicoInfoPagamentos');
@@ -6299,46 +6625,54 @@ document.getElementById('btnNovoServico').addEventListener('click', () => abrirM
 document.getElementById('btnCancelarServico').addEventListener('click', () => document.getElementById('modalServico').classList.add('hidden'));
 
 document.getElementById('btnSalvarServico').addEventListener('click', () => {
-  const tipo = document.getElementById('servicoTipo').value.trim();
+  const { modo, orcamento: orcamentoId } = document.getElementById('modalServico').dataset, hoje = hojeISO();
+  const tipo = tipoServicoPadrao(document.getElementById('servicoTipo').value);
   const valor = parseFloat(document.getElementById('servicoValor').value) || 0;
-  const forma = document.getElementById('servicoForma').value;
+  const data = document.getElementById('servicoData').value || hoje, marcado = formServicoMarcado();
+  const forma = marcado ? 'Fiado' : document.getElementById('servicoForma').value; // marcado: nada foi pago ainda, fora a entrada
   const cliente = document.getElementById('servicoCliente').value.trim();
-  const telefone = document.getElementById('servicoTelefone').value.replace(/\D/g, '');
   if (!tipo || valor <= 0) { mostrarToast('Informe o tipo de serviço e um valor válido.'); return; }
-  if (forma === 'Fiado' && !cliente) { mostrarToast('No fiado, informe o nome do cliente.'); return; }
+  if (modo === 'feito' && data > hoje) { mostrarToast('Se você já fez, a data não pode ser depois de hoje.', 3500); return; }
+  if (forma === 'Fiado' && !marcado && !cliente) { mostrarToast('No fiado, informe o nome do cliente.'); return; }
 
   const idExistente = document.getElementById('servicoId').value;
-  // Fiado com parcelas recebidas que agora foi marcado como pago: as parcelas ficam, e o que faltava entra hoje.
+  const jaPago = idExistente ? somarCampo(pagamentosDoServico(idExistente), 'valor') : 0;
+  const entrada = document.getElementById('servicoEntradaWrap').classList.contains('hidden') ? 0 : Math.max(0, parseFloat(document.getElementById('servicoEntrada').value) || 0);
+  if (entrada > 0 && entrada > valor - jaPago + 0.009) {
+    mostrarToast(jaPago > 0 ? `Deste serviço faltam só ${formatarMoeda(Math.max(0, valor - jaPago))}. Confira a parte paga.` : 'A parte paga não pode ser maior que o valor do serviço.', 4000);
+    return;
+  }
+  const telefone = conferirTelefone('servicoTelefone');
+  if (telefone === null) return;
+  // Fiado com parcelas recebidas que agora foi marcado como pago: as parcelas ficam, e o que faltava entra hoje
+  // (ou no dia do serviço, se você acabou de dizer que já fez).
   // Continua "Fiado" (quitado) para cada valor contar no mês em que entrou.
-  const recebido = idExistente && forma !== 'Fiado' ? pagamentosDoServico(idExistente).reduce((t, p) => t + p.valor, 0) : 0;
+  const recebido = forma !== 'Fiado' ? jaPago : 0, diaDaFalta = modo === 'feito' ? data : hoje;
   const temParcelas = recebido > 0.009, falta = temParcelas ? arred(valor - recebido, 2) : 0;
-  if (falta > 0.009 && !confirm(`Este serviço já tem ${formatarMoeda(recebido)} recebidos em parcelas. Faltam ${formatarMoeda(falta)}.\n\nO cliente pagou o que faltava?\n\nOK = anotar ${formatarMoeda(falta)} como recebidos hoje.\nCancelar = não mudar nada.`)) return;
-  const servicos = carregar(CHAVES.servicos);
+  if (falta > 0.009 && !confirm(`Deste serviço você já recebeu ${formatarMoeda(recebido)}. Faltam ${formatarMoeda(falta)}.\n\nO cliente pagou o que faltava?\n\nOK = anotar ${formatarMoeda(falta)} como recebidos ${diaDaFalta === hoje ? 'hoje' : `em ${formatarDataBR(diaDaFalta)}`}.\nCancelar = voltar. Se ele ainda deve, escolha Fiado.`)) return;
+  const servicos = carregar(CHAVES.servicos), idx = servicos.findIndex((x) => x.id === idExistente);
+  if (idx >= 0 && valor !== servicos[idx].valor && jaPago > valor + 0.009 && !confirm(`Deste serviço você já recebeu ${formatarMoeda(jaPago)}, mais que o valor novo (${formatarMoeda(valor)}).\n\nSalvar mesmo assim?`)) return;
   const servico = {
+    ...(servicos[idx] || {}), // mantém o que veio do orçamento
     id: idExistente || gerarId(),
     tipo,
     descricao: document.getElementById('servicoDescricao').value.trim(),
-    cliente, telefone, valor,
-    data: document.getElementById('servicoData').value || hojeISO(),
+    cliente, telefone, valor, data,
     formaPagamento: temParcelas ? 'Fiado' : forma
   };
-  const idx = servicos.findIndex((x) => x.id === servico.id);
+  servico.marcado = marcado;
+  if (orcamentoId && !tirarOrcamentoAceito(orcamentoId, servico)) return;
   if (idx >= 0) servicos[idx] = servico; else servicos.push(servico);
   salvar(CHAVES.servicos, servicos);
 
-  if (!idExistente && forma === 'Fiado') {
-    const entrada = Math.min(parseFloat(document.getElementById('servicoEntrada').value) || 0, valor);
-    if (entrada > 0) {
-      const pags = carregar(CHAVES.pagamentosServicos);
-      pags.push({ id: gerarId(), servicoId: servico.id, valor: entrada, data: servico.data });
-      salvar(CHAVES.pagamentosServicos, pags);
-    }
-  }
-  if (falta > 0.009) salvar(CHAVES.pagamentosServicos, [...carregar(CHAVES.pagamentosServicos), { id: gerarId(), servicoId: servico.id, valor: falta, data: hojeISO() }]);
+  // A entrada de um serviço marcado entrou hoje, não no dia em que ele vai ser feito
+  if (entrada > 0) salvar(CHAVES.pagamentosServicos, [...carregar(CHAVES.pagamentosServicos), { id: gerarId(), servicoId: servico.id, valor: entrada, data: marcado ? hoje : data }]);
+  if (falta > 0.009) salvar(CHAVES.pagamentosServicos, [...carregar(CHAVES.pagamentosServicos), { id: gerarId(), servicoId: servico.id, valor: falta, data: diaDaFalta }]);
   document.getElementById('modalServico').classList.add('hidden');
-  document.getElementById('servicosMes').value = servico.data.slice(0, 7);
+  if (!marcado) document.getElementById('servicosMes').value = data.slice(0, 7);
   renderServicos();
-  mostrarToast(temParcelas ? 'Fiado quitado! As parcelas continuam guardadas.' : 'Serviço salvo.', temParcelas ? 3500 : 2400);
+  const deve = saldoServico(servico);
+  mostrarToast(marcado ? `Marcado para ${textoDia(data)}.` : modo === 'feito' ? (deve > 0.009 ? `Serviço feito! Falta receber ${formatarMoeda(deve)}.` : 'Serviço feito! Já entrou na conta.') : temParcelas ? 'Fiado quitado! As parcelas continuam guardadas.' : 'Serviço salvo.', marcado || modo === 'feito' || temParcelas ? 3500 : 2400);
 });
 
 document.getElementById('btnExcluirServico').addEventListener('click', () => {
@@ -6401,7 +6735,7 @@ function abrirModalReceberServico(id) {
   document.getElementById('receberServicoId').value = id;
   document.getElementById('receberServicoInfo').textContent = `${s.cliente || 'Cliente'} · ${nomeServico(s)} · falta ${formatarMoeda(saldo)}`;
   document.getElementById('receberServicoValor').value = saldo.toFixed(2);
-  document.getElementById('receberServicoData').value = hojeISO();
+  document.getElementById('receberServicoData').value = document.getElementById('receberServicoData').max = hojeISO();
   document.getElementById('modalReceberServico').classList.remove('hidden');
 }
 document.getElementById('btnCancelarReceberServico').addEventListener('click', () => document.getElementById('modalReceberServico').classList.add('hidden'));
@@ -6410,10 +6744,12 @@ document.getElementById('btnSalvarReceberServico').addEventListener('click', () 
   const s = carregar(CHAVES.servicos).find((x) => x.id === id);
   if (!s) return;
   const saldo = saldoServico(s);
-  const valor = Math.min(parseFloat(document.getElementById('receberServicoValor').value) || 0, saldo);
+  const valor = parseFloat(document.getElementById('receberServicoValor').value) || 0, data = document.getElementById('receberServicoData').value || hojeISO();
   if (valor <= 0) { mostrarToast('Informe um valor válido.'); return; }
+  if (data > hojeISO()) { mostrarToast('Aqui entra só o que você já recebeu: a data não pode ser depois de hoje.', 4000); return; }
+  if (valor > saldo + 0.009 && !confirm(`Faltavam ${formatarMoeda(saldo)} e você digitou ${formatarMoeda(valor)}: são ${formatarMoeda(valor - saldo)} a mais.\n\nOK = o cliente pagou isso mesmo, guardar tudo.\nCancelar = corrigir o valor.`)) return;
   const pags = carregar(CHAVES.pagamentosServicos);
-  pags.push({ id: gerarId(), servicoId: id, valor, data: document.getElementById('receberServicoData').value || hojeISO() });
+  pags.push({ id: gerarId(), servicoId: id, valor, data });
   salvar(CHAVES.pagamentosServicos, pags);
   document.getElementById('modalReceberServico').classList.add('hidden');
   renderServicos();
@@ -6423,11 +6759,9 @@ document.getElementById('btnSalvarReceberServico').addEventListener('click', () 
 function cobrarServicoWhatsapp(id) {
   const s = carregar(CHAVES.servicos).find((x) => x.id === id);
   if (!s) return;
-  const tel = telefoneWhats(s.telefone);
-  if (!tel) { mostrarToast('Cadastre o WhatsApp do cliente no serviço para cobrar.'); return; }
   const saldo = saldoServico(s);
   const msg = `Olá ${s.cliente || ''}! Tudo bem? Passando pra lembrar do serviço (${nomeServico(s)}) do dia ${formatarDataBR(s.data)}. Ficou em aberto ${formatarMoeda(saldo)}. Quando puder acertar, me avisa. Obrigado! 🔧`;
-  window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank');
+  abrirWhatsapp(s.telefone, msg, 'Este serviço está sem o WhatsApp do cliente: escolha a pessoa na lista.');
 }
 
 // ============================================================
@@ -6670,7 +7004,7 @@ function estimativaMesTipico(cfg, totalContasFixas) {
     ...carregar(CHAVES.insumos).map((i) => ({ dia: i.data, valor: -(Number(i.valor) || 0) }))
   ]);
   const servicos = mediaMensalTipica([
-    ...carregar(CHAVES.servicos).filter((x) => x.formaPagamento !== 'Fiado').map((x) => ({ dia: x.data, valor: Number(x.valor) || 0 })),
+    ...carregar(CHAVES.servicos).filter((x) => x.formaPagamento !== 'Fiado' && !servicoMarcado(x)).map((x) => ({ dia: x.data, valor: Number(x.valor) || 0 })),
     ...carregar(CHAVES.pagamentosServicos).map((x) => ({ dia: x.data, valor: Number(x.valor) || 0 })),
     ...carregar(CHAVES.materiaisServicos).map((x) => ({ dia: x.data, valor: -(Number(x.valor) || 0) }))
   ]);
@@ -6700,11 +7034,12 @@ function contasFixasVencidas() {
   const diaHoje = new Date().getDate();
   return carregar(CHAVES.contasFixas).filter((c) => c.dia && !pagas.includes(c.id) && diaVencimentoNoMes(c.dia) <= diaHoje);
 }
-// Mês em que o registro foi criado: o id começa com a data da criação (ver gerarId)
-function mesDeCriacao(id) {
+// Dia em que o registro foi criado: o id começa com a data da criação (ver gerarId)
+function diaDeCriacao(id) {
   const ms = parseInt(String(id).slice(0, 8), 36);
-  return ms > Date.UTC(2020, 0, 1) && ms < Date.now() + 86400000 ? dataLocalISO(new Date(ms)).slice(0, 7) : '';
+  return ms > Date.UTC(2020, 0, 1) && ms < Date.now() + 86400000 ? dataLocalISO(new Date(ms)) : '';
 }
+function mesDeCriacao(id) { return diaDeCriacao(id).slice(0, 7); }
 function mesSeguinte(mes) {
   const [a, m] = mes.split('-').map(Number);
   return dataLocalISO(new Date(a, m, 1)).slice(0, 7);
@@ -7041,7 +7376,7 @@ document.getElementById('btnGerarRelatorioPdf').addEventListener('click', async 
   doc.text(`Lucro do mês: ${formatarMoeda(lucro)}`, 14, y); y += 7;
   doc.text(`Fiado em aberto (clientes): ${formatarMoeda(totalFiado)}`, 14, y); y += 14;
 
-  const servicosMes = carregar(CHAVES.servicos).filter((x) => (x.data || '').slice(0, 7) === inicioMes);
+  const servicosMes = carregar(CHAVES.servicos).filter((x) => (x.data || '').slice(0, 7) === inicioMes && !servicoMarcado(x));
   const totalServicos = servicosMes.reduce((t, x) => t + x.valor, 0);
   const totalMaterial = materialServicosMes(inicioMes);
   doc.setFontSize(13);
@@ -7109,6 +7444,7 @@ document.getElementById('btnCancelarDadosDocumentos').addEventListener('click', 
 document.getElementById('btnSalvarDadosDocumentos').addEventListener('click', () => {
   const nome = document.getElementById('docNomeHorta').value.trim();
   if (!nome) { mostrarToast('Digite o nome da horta.'); return; }
+  if ([8, 9].includes(soDigitos(document.getElementById('docTelefone').value).length) && conferirTelefone('docTelefone') === null) return;
   salvarConfigPessoal({
     ...carregarConfigPessoal(),
     nomeHorta: nome,
@@ -8140,7 +8476,7 @@ function versaoDaNuvem(dados) {
 // Quantos registros tem um pacote de dados (para as perguntas ficarem claras)
 function resumoDump(d) {
   const n = (k) => (Array.isArray(d && d[k]) ? d[k].length : 0);
-  return `${n(CHAVES.vendas)} vendas, ${n(CHAVES.clientes)} clientes, ${n(CHAVES.produtos)} produtos${n(CHAVES.encomendas) ? `, ${n(CHAVES.encomendas)} encomenda(s) para entregar` : ''}`;
+  return `${n(CHAVES.vendas)} vendas, ${n(CHAVES.clientes)} clientes, ${n(CHAVES.produtos)} produtos${n(CHAVES.encomendas) ? `, ${n(CHAVES.encomendas)} encomenda(s) para entregar` : ''}${n(CHAVES.orcamentos) ? `, ${n(CHAVES.orcamentos)} orçamento(s)` : ''}`;
 }
 function salvarDumpEmArquivo(dump, sufixo) {
   const blob = new Blob([JSON.stringify({ ...dump, _exportadoEm: new Date().toISOString() }, null, 2)], { type: 'application/json' });
@@ -9621,9 +9957,7 @@ function renderPedidosCatalogo() {
   lista.querySelectorAll('[data-whats]').forEach((b) => b.addEventListener('click', () => {
     const p = pedidosCatalogoCache.find((x) => x.id === b.dataset.whats);
     if (!p) return;
-    const d = telefoneSemPais(p.clienteTelefone);
-    const msg = `Olá! Recebi seu pedido de ${formatarMoeda(p.total)} pelo catálogo. 🌱`;
-    window.open(`https://wa.me/55${d}?text=${encodeURIComponent(msg)}`, '_blank');
+    abrirWhatsapp(p.clienteTelefone, `Olá! Recebi seu pedido de ${formatarMoeda(p.total)} pelo catálogo. 🌱`);
   }));
 }
 
@@ -10323,8 +10657,7 @@ function renderClientesSumidos() {
     const msg = `Oi ${nome}! Tudo bem? 🌱 Faz um tempinho que você não pega verdura aqui com a gente.` +
       (x.favorito ? ` Essa semana tem ${x.favorito.toLowerCase()} colhendo na hora.` : '') +
       (link ? ` Se quiser, é só pedir por aqui: ${link}` : ' Quer que eu separe pra você?');
-    const tel = soDigitos(x.cliente.telefone);
-    window.open(`https://wa.me/${tel.length <= 11 ? '55' + tel : tel}?text=${encodeURIComponent(msg)}`, '_blank');
+    abrirWhatsapp(x.cliente.telefone, msg);
   }));
 }
 
@@ -10568,9 +10901,7 @@ function enviarSeparacaoWhatsapp() {
     '*Por cliente:*',
     ...pedidos.map((p) => `- ${p.clienteNome || formatarTelefone(p.clienteTelefone)}: ${itensDoPedidoTexto(p)}${p.endereco ? ` 📍 ${String(p.endereco).split('\n')[0]}` : ''}`)
   ];
-  const tel = soDigitos(carregarResponsavel().telefone);
-  const destino = tel ? (tel.length <= 11 ? '55' + tel : tel) : '';
-  window.open(`https://wa.me/${destino}?text=${encodeURIComponent(linhas.join('\n'))}`, '_blank');
+  abrirWhatsapp(carregarResponsavel().telefone, linhas.join('\n'));
 }
 document.getElementById('btnSepararPedidos').addEventListener('click', () => {
   painelSepararAberto = !painelSepararAberto;
@@ -10680,7 +11011,7 @@ Responda APENAS com um JSON válido, sem texto antes ou depois, no formato:
   {"tipo":"produto","nome":"...","preco":0,"estoqueInicial":0,"cultura":"..."},
   {"tipo":"concluir_tarefa","titulo":"..."},
   {"tipo":"pagamento_cliente","clienteNome":"...","valor":0,"formaPagamento":"PIX"},
-  {"tipo":"servico","servicoTipo":"...","descricao":"...","clienteNome":"...","valor":0,"formaPagamento":"Dinheiro"},
+  {"tipo":"servico","servicoTipo":"...","descricao":"...","clienteNome":"...","valor":0,"formaPagamento":"Dinheiro","dia":"AAAA-MM-DD"},
   {"tipo":"material_servico","descricao":"...","valor":0},
   {"tipo":"gasto_pessoal","descricao":"...","valor":0,"categoria":"Outros"},
   {"tipo":"resposta","texto":"..."}
@@ -10695,7 +11026,7 @@ Use "tipo":"resposta" para perguntas ou quando não entender o comando. Campos o
 - "produto": cadastra um produto novo no estoque, com preço de venda e estoque inicial (0 se não informado).
 - "concluir_tarefa": marca uma tarefa existente como concluída, pelo título mais parecido.
 - "pagamento_cliente": registra que um cliente pagou parte ou todo o fiado da HORTA (abate o saldo devedor dele). formaPagamento pode ser Dinheiro, PIX ou Cartão; se não falarem como pagou, omita.
-- "servico": serviço extra feito por fora, fora da horta (pintura automotiva, revitalização de farol, polimento, martelinho de ouro...). servicoTipo = tipo do serviço, valor = quanto cobrou, formaPagamento: Dinheiro, PIX, Cartão ou Fiado.
+- "servico": serviço extra feito por fora, fora da horta (pintura automotiva, revitalização de farol, polimento, martelinho de ouro...). servicoTipo = tipo do serviço, valor = quanto cobrou, formaPagamento: Dinheiro, PIX, Cartão ou Fiado. Só coloque "dia" quando falarem que ainda vai fazer num dia que vem ("para amanhã", "para sexta"); serviço já feito vai sem esse campo.
 - "material_servico": material comprado para os serviços extras (verniz, lixa, massa de polir, tinta, fita...).
 Em produtoNome e clienteNome: se o que foi falado servir para um só dos cadastrados, use o nome cadastrado. Se servir para mais de um (falou "alface" e existem "Alface crespa" e "Alface americana"), NÃO escolha: devolva o nome do jeito que foi falado. Se o produto não foi falado, deixe produtoNome vazio.`;
 
@@ -10842,6 +11173,11 @@ function registrarVendaFalada(v, produtoId) {
   return `${v.entrega ? `📦 Encomenda guardada para ${textoDia(v.entrega)}` : '✅ Venda registrada'}: ${formatarQtd(v.quantidade)}x ${produto.nome} — ${formatarMoeda(venda.total)} · ${venda.clienteNome} · ${venda.formaPagamento}`;
 }
 
+// Dia falado ("para amanhã"): só vale um dia que existe, depois de hoje e dentro de um ano
+function diaFalado(texto) {
+  const dia = String(texto || ''), existe = /^\d{4}-\d{2}-\d{2}$/.test(dia) && dataLocalISO(dia + 'T12:00:00') === dia;
+  return existe && dia > hojeISO() && dia <= diaDaquiA(DIAS_MAX_ENCOMENDA) ? dia : '';
+}
 function aplicarAcoesVoz(acoes, falado = '') {
   const linhas = [];
 
@@ -10855,9 +11191,7 @@ function aplicarAcoesVoz(acoes, falado = '') {
         if (!produtos.length) { linhas.push(`❌ Produto "${nomeProduto}" não encontrado.`); return; }
         const quantidade = arred(acao.quantidade) > 0 ? arred(acao.quantidade) : 1;
         const formaPagamento = formaPagamentoFalada(acao.formaPagamento);
-        // Dia da entrega: só vale um dia que existe, depois de hoje e dentro de um ano
-        const dia = String(acao.entrega || ''), diaCerto = /^\d{4}-\d{2}-\d{2}$/.test(dia) && dataLocalISO(dia + 'T12:00:00') === dia;
-        const entrega = diaCerto && dia > hojeISO() && dia <= diaDaquiA(DIAS_MAX_ENCOMENDA) ? dia : '';
+        const entrega = diaFalado(acao.entrega);
         let clienteId = '', clienteNome = String(acao.clienteNome || '').trim();
         if (clienteNome) {
           const achado = acharClientePorNome(clienteNome);
@@ -10934,10 +11268,12 @@ function aplicarAcoesVoz(acoes, falado = '') {
         const valor = Number(acao.valor) || 0;
         if (valor <= 0) { linhas.push('❌ Serviço sem valor válido.'); return; }
         const forma = ['Dinheiro', 'PIX', 'Cartão', 'Fiado'].includes(acao.formaPagamento) ? acao.formaPagamento : 'Dinheiro';
-        if (forma === 'Fiado' && !acao.clienteNome) { linhas.push('❌ Serviço fiado precisa do nome do cliente.'); return; }
-        const servico = { id: gerarId(), tipo: acao.servicoTipo || 'Serviço', descricao: acao.descricao || '', cliente: acao.clienteNome || '', telefone: '', valor, data: hojeISO(), formaPagamento: forma };
+        const dia = diaFalado(acao.dia);
+        if (forma === 'Fiado' && !dia && !acao.clienteNome) { linhas.push('❌ Serviço fiado precisa do nome do cliente.'); return; }
+        const servico = { id: gerarId(), tipo: tipoServicoPadrao(acao.servicoTipo || 'Serviço'), descricao: acao.descricao || '', cliente: acao.clienteNome || '', telefone: '', valor, data: dia || hojeISO(), formaPagamento: dia ? 'Fiado' : forma, marcado: !!dia };
         const servicos = carregar(CHAVES.servicos); servicos.push(servico); salvar(CHAVES.servicos, servicos);
-        linhas.push(`✅ Serviço: ${nomeServico(servico)} — ${formatarMoeda(valor)} (${forma})`);
+        linhas.push(dia ? `📅 Serviço marcado para ${textoDia(dia)}: ${nomeServico(servico)} — ${formatarMoeda(valor)}. Só entra na conta quando você tocar em "Já fiz"`
+          : `✅ Serviço: ${nomeServico(servico)} — ${formatarMoeda(valor)} (${forma})`);
 
       } else if (acao.tipo === 'material_servico') {
         const valor = Number(acao.valor) || 0;
