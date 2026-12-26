@@ -399,6 +399,20 @@
   .acoes-fixo { display: flex; gap: 6px; flex-shrink: 0; }
   .acoes-fixo button { width: auto; padding: 7px 10px; font-size: 0.8rem; }
   .titulo-com-botao { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  [data-tema="escuro"] ::-webkit-calendar-picker-indicator { filter: invert(1); }
+  .conta-fiado { background: var(--bg); border-radius: 12px; padding: 12px; margin: 12px 0; }
+  .conta-fiado strong { font-size: 0.92rem; }
+  .conta-fiado .sub-titulo { margin: 4px 0 10px; line-height: 1.45; }
+  .conta-fiado .dois-botoes { margin: 8px 0 0; }
+  .dois-botoes { display: flex; gap: 8px; margin-bottom: 14px; }
+  .dois-botoes button { flex: 1; min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .pedido-card .paga-com { flex-direction: row; align-items: center; gap: 8px; margin: 0; }
+  .pedido-card .paga-com select { width: auto; margin: 0; padding: 5px 8px; font-size: 0.84rem; }
+  .pedido-card small.aviso-atraso { color: var(--vermelho); font-weight: 600; }
+  .dia-encomenda { margin: 16px 0 8px; font-size: 0.84rem; line-height: 1.45; }
+  .dia-encomenda strong { display: block; font-size: 0.95rem; }
+  .dia-encomenda strong.atrasada { color: var(--vermelho); }
+  .dia-encomenda span { color: var(--texto-suave); }
   .titulo-com-botao h2.titulo { margin: 0; flex: 1; }
   .item input.qtd-item { width: 72px; padding: 6px; text-align: center; font-size: 0.86rem; margin: 4px 4px 0 0; }
   .opcoes-voz { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
@@ -411,7 +425,7 @@
 <body class="tela-inicio-ativa">
 
 <header>
-  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.21.0</span></h1>
+  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.22.0</span></h1>
   <div style="display:flex;gap:8px">
     <button id="btnComandoVoz">🎤</button>
     <button id="btnTema">🌙</button>
@@ -431,6 +445,7 @@
       <div class="menu-inicio-grid">
         <button class="icone-item" data-ir="inicio">
           <span class="icone-app cor-inicio">🏠</span><span class="icone-legenda">Início</span>
+          <span class="badge-icone hidden" id="badgeEncomendasInicio" title="Encomendas para entregar hoje">0</span>
         </button>
         <button class="icone-item" data-ir="vendas">
           <span class="icone-app cor-vendas">🛒</span><span class="icone-legenda">Vendas</span>
@@ -472,6 +487,11 @@
   <div id="painelInicioDashboard" style="display:none">
     <button type="button" class="fantasma" id="btnVoltarMenuInicio" style="width:auto;margin-bottom:14px">← Voltar ao menu</button>
     <div class="lista hidden" id="dashAvisos" style="margin-bottom:14px"></div>
+    <div id="dashEncomendasBox" class="hidden" style="margin-bottom:14px">
+      <h2 class="titulo" style="margin-top:0" id="dashEncomendasTitulo">📦 Encomendas de hoje</h2>
+      <div id="dashEncomendas"></div>
+      <button type="button" class="fantasma hidden" id="btnProximasEncomendas" style="width:100%;margin-top:8px"></button>
+    </div>
     <div id="dashFixosBox" class="hidden" style="margin-bottom:14px">
       <h2 class="titulo" style="margin-top:0" id="dashFixosTitulo">📅 Pedidos fixos de hoje</h2>
       <div class="lista" id="dashFixos"></div>
@@ -543,7 +563,10 @@
 <!-- ===================== VENDAS ===================== -->
 <main id="tab-vendas">
   <button type="button" class="fantasma btn-voltar-inicio" onclick="irParaAba('inicio')" style="width:auto;margin-bottom:12px">← Início</button>
-  <button type="button" class="fantasma" id="btnPedidosCatalogo" style="width:100%;margin-bottom:14px">📥 Pedidos do catálogo<span class="badge-novos hidden" id="badgePedidosVendas">0</span></button>
+  <div class="dois-botoes">
+    <button type="button" class="fantasma" id="btnPedidosCatalogo">📥 Pedidos do catálogo<span class="badge-novos hidden" id="badgePedidosVendas">0</span></button>
+    <button type="button" class="fantasma" id="btnEncomendas">📦 Encomendas<span class="badge-novos hidden" id="badgeEncomendasVendas">0</span></button>
+  </div>
   <div class="titulo-com-botao">
     <h2 class="titulo" id="vendaTitulo">Nova venda</h2>
     <button type="button" class="fantasma btn-mini hidden" id="btnLimparVenda">Limpar</button>
@@ -593,11 +616,15 @@
         <option value="Fiado">Fiado</option>
       </select>
     </label>
-    <label style="max-width:165px">Data da venda
+    <label style="max-width:165px"><span id="vendaDataRotulo">Data da venda</span>
       <input type="date" id="vendaData">
     </label>
   </div>
-  <p id="vendaDataAviso" class="dica-box hidden">📅 Venda com data passada: ela entra no dia escolhido (bom pra lançar venda que ficou esquecida).</p>
+  <div class="atalhos-dias" id="vendaDataAtalhos" style="justify-content:flex-end">
+    <button type="button" class="fantasma" data-daqui="0">Hoje</button>
+    <button type="button" class="fantasma" data-daqui="1">Amanhã (encomenda)</button>
+  </div>
+  <p id="vendaDataAviso" class="dica-box hidden"></p>
 
   <button class="primario" id="btnFinalizarVenda">Finalizar venda</button>
 
@@ -1280,7 +1307,7 @@
 <div id="modalResponsavel" class="modal-overlay hidden">
   <div class="modal-box">
     <h3>Responsável pelas tarefas</h3>
-    <p style="font-size:0.85rem;color:var(--texto-suave)">Esse nome e telefone preenchem automaticamente as novas tarefas e o botão de avisar pelo WhatsApp.</p>
+    <p style="font-size:0.85rem;color:var(--texto-suave)">Esse nome e telefone preenchem automaticamente as novas tarefas e o botão de avisar pelo WhatsApp. O telefone também é o WhatsApp que recebe os pedidos do catálogo.</p>
     <label>Nome
       <input type="text" id="respNome" placeholder="Ex: Nome da sua filha">
     </label>
@@ -1476,6 +1503,9 @@
     <input type="hidden" id="registrarPedidoId">
     <div id="registrarPedidoResumo" style="margin-bottom:12px"></div>
     <div id="registrarPedidoAvisos"></div>
+    <label class="hidden" id="registrarPedidoPrecoWrap" style="flex-direction:row;align-items:center;gap:8px;color:var(--texto)">
+      <input type="checkbox" id="registrarPedidoPrecoCadastro" style="width:20px;height:20px;flex-shrink:0"> Cobrar pelos preços do meu cadastro
+    </label>
     <label>Cliente
       <select id="registrarPedidoCliente"></select>
     </label>
@@ -1505,7 +1535,14 @@
     <div class="resumo-caixa">
       <span>Total da venda</span><strong id="registrarPedidoTotalTexto">R$ 0,00</strong>
     </div>
-    <p style="font-size:0.76rem;color:var(--texto-suave);margin:4px 0 0">Ao confirmar, a venda entra em "Últimas vendas" e os itens saem do estoque.</p>
+    <label style="margin-bottom:8px">Data da entrega
+      <input type="date" id="registrarPedidoData">
+    </label>
+    <div class="atalhos-dias" id="registrarPedidoAtalhos">
+      <button type="button" class="fantasma" data-daqui="0">Hoje</button>
+      <button type="button" class="fantasma" data-daqui="1">Amanhã (encomenda)</button>
+    </div>
+    <p style="font-size:0.76rem;color:var(--texto-suave);margin:4px 0 0" id="registrarPedidoDestino"></p>
     <div class="acoes">
       <button class="fantasma" id="btnCancelarRegistrarPedido">Cancelar</button>
       <button class="primario" id="btnConfirmarRegistrarPedido">Confirmar venda</button>
@@ -1838,8 +1875,9 @@
   <div class="modal-box">
     <h3 id="detalheClienteNome">Cliente</h3>
     <div class="resumo-caixa">
-      <span>Saldo devedor (fiado)</span><strong id="detalheClienteSaldo">R$ 0,00</strong>
+      <span id="detalheClienteSaldoRotulo">Saldo devedor (fiado)</span><strong id="detalheClienteSaldo">R$ 0,00</strong>
     </div>
+    <p class="sub-titulo hidden" id="detalheClienteCredito">Este cliente pagou a mais. A próxima compra no Fiado já desconta esse crédito, sozinha.</p>
 
     <div id="detalheBaixaSection">
       <label>Registrar pagamento recebido agora (R$)
@@ -1849,6 +1887,15 @@
     </div>
 
     <button class="whatsapp" id="btnCobrarWhatsapp" style="margin-top:10px">📲 Cobrar pelo WhatsApp</button>
+    <div class="conta-fiado hidden" id="contaFiadoBox">
+      <strong>📒 Conta do fiado: só o que falta pagar</strong>
+      <p class="sub-titulo" id="contaFiadoResumo"></p>
+      <button type="button" class="whatsapp" id="btnContaFiadoTexto">📲 Mandar no WhatsApp</button>
+      <div class="dois-botoes">
+        <button type="button" class="fantasma" id="btnContaFiadoPdf">📄 Em PDF</button>
+        <button type="button" class="fantasma" id="btnContaFiadoImagem">🖼️ Em imagem</button>
+      </div>
+    </div>
     <button class="fantasma" id="btnEnviarExtrato" style="margin-top:8px;width:100%">📄 Enviar extrato completo no WhatsApp</button>
 
     <details class="config-catalogo" id="detalheFixoBox" style="margin-top:14px">
@@ -1880,17 +1927,17 @@
       <button type="button" class="fantasma" data-periodo="tudo">Tudo</button>
     </div>
     <div class="linha">
-      <label>De (opcional)
+      <label style="min-width:0">De (opcional)
         <input type="date" id="extratoPdfDataInicio">
       </label>
-      <label>Até (opcional)
+      <label style="min-width:0">Até (opcional)
         <input type="date" id="extratoPdfDataFim">
       </label>
     </div>
     <label>Mostrar
       <select id="extratoPdfFiltro">
         <option value="todas">Todas as compras</option>
-        <option value="fiado">Só as compras no fiado</option>
+        <option value="fiado">Só as compras no fiado (as pagas também)</option>
       </select>
     </label>
     <div style="display:flex;gap:8px;margin-bottom:8px">
@@ -2089,6 +2136,16 @@
   </div>
 </div>
 
+<!-- ===================== MODAL: ENCOMENDAS ===================== -->
+<div id="modalEncomendas" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3>📦 Encomendas</h3>
+    <p class="sub-titulo">Para anotar uma, faça a venda normal e escolha a data da entrega. Ela só vira venda quando você toca em "Entreguei".</p>
+    <div id="listaEncomendas"></div>
+    <button class="fantasma" id="btnFecharEncomendas" style="width:100%;margin-top:10px">Fechar</button>
+  </div>
+</div>
+
 <div id="modalDadosDocumentos" class="modal-overlay hidden">
   <div class="modal-box">
     <h3>⚙️ Dados dos documentos</h3>
@@ -2156,7 +2213,7 @@
       <button class="primario" id="btnSalvarApiKeyVoz" style="width:100%">Salvar chave</button>
     </div>
     <div id="vozPrincipalSection" class="hidden">
-      <p style="font-size:0.85rem;color:var(--texto-suave)" id="vozStatusTexto">Toque no microfone e fale o comando. Ex: "vendi 2 alfaces pro João", "gastei 50 reais em sementes", "fiz um farol de 150 reais pro Carlos no PIX", "gastei 80 no mercado".</p>
+      <p style="font-size:0.85rem;color:var(--texto-suave)" id="vozStatusTexto">Toque no microfone e fale o comando. Ex: "vendi 2 alfaces pro João", "5 alfaces pra Maria amanhã", "gastei 50 reais em sementes", "fiz um farol de 150 reais pro Carlos no PIX", "gastei 80 no mercado".</p>
       <button class="primario" id="btnFalar" style="width:100%;font-size:1.3rem;padding:16px">🎤</button>
       <p id="vozTranscript" style="min-height:22px;font-style:italic;color:var(--texto-suave);margin:10px 0"></p>
       <div class="lista" id="vozResultado"></div>
@@ -2177,8 +2234,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    ============================================================ */
 
 // -------------------- ARMAZENAMENTO --------------------
-const APP_VERSION = '3.21.0';
-const CHAVES = { produtos: 'hg_produtos', clientes: 'hg_clientes', vendas: 'hg_vendas', pagamentos: 'hg_pagamentos', insumos: 'hg_insumos', plantios: 'hg_plantios', tarefas: 'hg_tarefas', financeiros: 'hg_financeiros', pagamentosFinanceiros: 'hg_pagamentos_financeiros', contasFixas: 'hg_contas_fixas', contasFixasPagas: 'hg_contas_fixas_pagas', cofrinhoMov: 'hg_cofrinho_mov', gastosPessoais: 'hg_gastos_pessoais', mapaBancadas: 'hg_mapa_bancadas', pedidosProcessados: 'hg_pedidos_processados', servicos: 'hg_servicos', materiaisServicos: 'hg_materiais_servicos', pagamentosServicos: 'hg_pagamentos_servicos', medicoesSolucao: 'hg_medicoes_solucao', trocasSolucao: 'hg_trocas_solucao' };
+const APP_VERSION = '3.22.0';
+const CHAVES = { produtos: 'hg_produtos', clientes: 'hg_clientes', vendas: 'hg_vendas', encomendas: 'hg_encomendas', pagamentos: 'hg_pagamentos', insumos: 'hg_insumos', plantios: 'hg_plantios', tarefas: 'hg_tarefas', financeiros: 'hg_financeiros', pagamentosFinanceiros: 'hg_pagamentos_financeiros', contasFixas: 'hg_contas_fixas', contasFixasPagas: 'hg_contas_fixas_pagas', cofrinhoMov: 'hg_cofrinho_mov', gastosPessoais: 'hg_gastos_pessoais', mapaBancadas: 'hg_mapa_bancadas', pedidosProcessados: 'hg_pedidos_processados', servicos: 'hg_servicos', materiaisServicos: 'hg_materiais_servicos', pagamentosServicos: 'hg_pagamentos_servicos', medicoesSolucao: 'hg_medicoes_solucao', trocasSolucao: 'hg_trocas_solucao' };
 const CATEGORIAS_GASTO_PESSOAL = ['Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Casa', 'Vestuário', 'Outros'];
 const CATEGORIAS_INSUMO = ['Sementes/Mudas', 'Nutrientes/Solução', 'Substrato', 'Energia/Água', 'Embalagens', 'Equipamentos', 'Outros'];
 const CHAVE_CONFIG_PESSOAL = 'hg_config_pessoal';
@@ -2310,7 +2367,7 @@ function irParaAba(nome) {
   if (nome === 'inicio') mostrarMenuInicio();
   if (nome === 'estoque') { renderProdutos(); atualizarStatusCatalogoUi(); }
   if (nome === 'clientes') { renderClientes(); renderRankingClientes(); renderClientesSumidos(); }
-  if (nome === 'vendas') { preencherSelects(); prepararDataVenda(); renderVendasRecentes(); atualizarBadgesPedidos(); }
+  if (nome === 'vendas') { preencherSelects(); prepararDataVenda(); renderVendasRecentes(); atualizarBadgesPedidos(); atualizarBadgesEncomendas(); }
   if (nome === 'insumos') { renderInsumos(); renderGraficoLucroMensal(); }
   if (nome === 'plantio') { renderPlantios(); renderDesempenhoCulturas(); renderPrevisaoColheita(); renderSugestaoPlantio(); }
   if (nome === 'relatorios') renderRelatorios();
@@ -2331,6 +2388,7 @@ function mostrarMenuInicio() {
   document.getElementById('painelInicioDashboard').style.display = 'none';
   document.body.classList.add('tela-inicio-ativa');
   atualizarBadgeContas();
+  atualizarBadgesEncomendas();
 }
 function mostrarDashboardInicio() {
   document.getElementById('painelInicioMenu').style.display = 'none';
@@ -2483,6 +2541,7 @@ function renderDashboard() {
   }
 
   renderAvisosDashboard();
+  renderEncomendasDeHoje();
   renderFixosDeHoje();
 
   const listaTarefasDash = document.getElementById('listaTarefasDashboard');
@@ -3117,8 +3176,8 @@ function cobrarClienteWhatsapp(clienteId) {
   if (saldo <= 0.009) return;
 
   // Conta os dias da compra mais antiga que AINDA está em aberto (as já pagas não entram)
-  const emAberto = fiadoEmAbertoPorCompra({ clientes: [cliente], vendas: carregar(CHAVES.vendas), pagamentos: carregar(CHAVES.pagamentos) })[0];
-  const dias = emAberto ? emAberto.maisAntiga : 0;
+  const conta = contaDoFiado(cliente);
+  const dias = conta ? conta.maisAntiga : 0;
   const diasTexto = dias > 0 ? ` (em aberto há ${dias} dia${dias > 1 ? 's' : ''})` : '';
 
   const mensagem = `Olá ${cliente.nome}! Tudo bem? Passando pra lembrar do fiado da horta, que está em ${formatarMoeda(saldo)}${diasTexto}. Qualquer dia que puder acertar, me avisa. Obrigado! 🌱`;
@@ -3141,7 +3200,7 @@ function renderClientes() {
       <div class="item ${saldo > 0.009 ? 'devendo' : ''}" data-id="${c.id}">
         <div class="info"><strong>${escapeHTML(c.nome)}</strong><small>${c.telefone || 'sem telefone'}${c.fixo ? ` · 📅 fixo ${escapeHTML(textoDiasSemana(c.fixo.dias))}` : ''}</small></div>
         <div style="display:flex;align-items:center;gap:8px">
-          <span class="valor-direita">${saldo > 0.009 ? formatarMoeda(saldo) : ''}</span>
+          ${saldo < -0.009 ? `<span class="valor-direita" style="color:var(--verde-escuro)">crédito ${formatarMoeda(-saldo)}</span>` : `<span class="valor-direita">${saldo > 0.009 ? formatarMoeda(saldo) : ''}</span>`}
           ${saldo > 0.009 && c.telefone ? `<button type="button" class="fantasma" style="width:auto;padding:6px 10px;font-size:0.78rem" data-cobrar-id="${c.id}">📲</button>` : ''}
         </div>
       </div>
@@ -3206,9 +3265,10 @@ document.getElementById('btnSalvarCliente').addEventListener('click', () => {
 document.getElementById('btnExcluirCliente').addEventListener('click', () => {
   const id = document.getElementById('clienteId').value;
   const saldoAberto = saldoDevedor(id);
-  const pergunta = saldoAberto > 0.009
+  const guardadas = carregar(CHAVES.encomendas).filter((e) => e.clienteId === id).length;
+  const pergunta = (guardadas ? `Este cliente tem ${guardadas} encomenda${guardadas > 1 ? 's' : ''} para entregar: ${guardadas > 1 ? 'elas continuam' : 'ela continua'} na lista de encomendas.\n\n` : '') + (saldoAberto > 0.009
     ? `ATENÇÃO: este cliente ainda deve ${formatarMoeda(saldoAberto)} de fiado.\nSe excluir, esse valor deixa de aparecer no "Fiado em aberto".\n\nExcluir mesmo assim?`
-    : 'Excluir este cliente? O histórico de vendas dele será mantido, mas desvinculado.';
+    : 'Excluir este cliente? O histórico de vendas dele será mantido, mas desvinculado.');
   if (!confirm(pergunta)) return;
   salvar(CHAVES.clientes, carregar(CHAVES.clientes).filter((c) => c.id !== id));
   document.getElementById('modalCliente').classList.add('hidden');
@@ -3224,13 +3284,21 @@ function abrirDetalheCliente(id) {
 
   document.getElementById('modalDetalheCliente').dataset.clienteId = id;
   document.getElementById('detalheClienteNome').textContent = cliente.nome;
-  const saldoEl = document.getElementById('detalheClienteSaldo');
+  const saldoEl = document.getElementById('detalheClienteSaldo'), credito = saldo < -0.009;
+  document.getElementById('detalheClienteSaldoRotulo').textContent = credito ? 'Crédito (pagou a mais)' : 'Saldo devedor (fiado)';
+  document.getElementById('detalheClienteCredito').classList.toggle('hidden', !credito);
   if (saldo > 0.009) {
     saldoEl.textContent = '-' + formatarMoeda(saldo);
     saldoEl.style.color = 'var(--vermelho)';
   } else {
-    saldoEl.textContent = formatarMoeda(0);
+    saldoEl.textContent = formatarMoeda(credito ? -saldo : 0);
     saldoEl.style.color = 'var(--verde)';
+  }
+  const conta = contaDoFiado(cliente);
+  document.getElementById('contaFiadoBox').classList.toggle('hidden', !conta);
+  if (conta) {
+    const n = conta.abertas.length, dia = formatarDataBR(diaDe(conta.abertas[0].venda.data));
+    document.getElementById('contaFiadoResumo').textContent = `${n > 1 ? `${n} compras em aberto, desde ${dia}` : `1 compra em aberto, de ${dia}`}. O app já separa sozinho: não precisa escolher data.`;
   }
   document.getElementById('detalhePagamentoValor').value = '';
 
@@ -3318,6 +3386,19 @@ document.getElementById('btnCobrarWhatsapp').addEventListener('click', () => {
   cobrarClienteWhatsapp(clienteId);
 });
 
+document.getElementById('btnContaFiadoTexto').addEventListener('click', () => {
+  const cliente = carregar(CHAVES.clientes).find((c) => c.id === document.getElementById('modalDetalheCliente').dataset.clienteId);
+  if (!cliente || !contaDoFiado(cliente)) return;
+  garantirDadosDocumentos(async () => {
+    const mensagem = await textoContaFiado(cliente);
+    // Sem telefone no cadastro, o WhatsApp abre para escolher a pessoa
+    window.open(`https://wa.me/${telefoneWhats(cliente.telefone)}?text=${encodeURIComponent(mensagem)}`, '_blank');
+  });
+});
+[['btnContaFiadoPdf', 'enviar'], ['btnContaFiadoImagem', 'imagem']].forEach(([id, modo]) => {
+  document.getElementById(id).addEventListener('click', () => garantirDadosDocumentos(() => gerarExtratoPdf(document.getElementById('modalDetalheCliente').dataset.clienteId, modo, true)));
+});
+
 document.getElementById('btnEnviarExtrato').addEventListener('click', () => {
   const clienteId = document.getElementById('modalDetalheCliente').dataset.clienteId;
   const cliente = carregar(CHAVES.clientes).find((c) => c.id === clienteId);
@@ -3344,7 +3425,7 @@ document.getElementById('btnEnviarExtrato').addEventListener('click', () => {
 // ============================================================
 let itensVendaAtual = [];
 let diaVendaEscolhido = '';  // dia escolhido no campo de data ('' = hoje)
-let vendaCorrigindo = '';    // id da venda já registrada que está sendo corrigida
+let vendaCorrigindo = '';    // id da venda já registrada (ou da encomenda) que está sendo corrigida
 let vendaGuardada = null;    // venda nova que estava começada quando a correção abriu: volta no fim dela
 let vendaRetomada = false;   // a venda da tela veio de antes de fechar o app
 
@@ -3403,7 +3484,7 @@ function trocarOpcoes(select, html, escolhido) {
 function preencherSelects(clienteId = document.getElementById('vendaCliente').value) {
   const clientes = carregar(CHAVES.clientes).sort(porNome);
   // Corrigindo a venda de um cliente que foi excluído: o nome dele continua na venda
-  const corrigida = vendaCorrigindo ? carregar(CHAVES.vendas).find((v) => v.id === vendaCorrigindo) : null;
+  const corrigida = vendaCorrigindo ? vendaOuEncomenda(vendaCorrigindo) : null;
   if (corrigida && corrigida.clienteId && !clientes.some((c) => c.id === corrigida.clienteId)) {
     clientes.push({ id: corrigida.clienteId, nome: `${corrigida.clienteNome} (excluído)` });
   }
@@ -3454,7 +3535,7 @@ function guardarVendaComecada() {
 function retomarVendaComecada() {
   let f = null;
   try { f = JSON.parse(localStorage.getItem(CHAVE_VENDA_COMECADA) || 'null'); } catch (e) { /* estragado: começa do zero */ }
-  if (f && f.corrigindo && !carregar(CHAVES.vendas).some((v) => v.id === f.corrigindo)) f = f.guardada; // a venda foi cancelada em outro aparelho
+  if (f && f.corrigindo && !vendaOuEncomenda(f.corrigindo)) f = f.guardada; // foi cancelada em outro aparelho
   if (!f || !Array.isArray(f.itens) || (!f.itens.length && !f.corrigindo)) { localStorage.removeItem(CHAVE_VENDA_COMECADA); return; }
   vendaCorrigindo = f.corrigindo || '';
   vendaGuardada = f.guardada || null;
@@ -3462,15 +3543,15 @@ function retomarVendaComecada() {
   preencherFormVenda(f);
 }
 function mostrarAvisoVenda() {
-  const venda = vendaCorrigindo ? carregar(CHAVES.vendas).find((v) => v.id === vendaCorrigindo) : null;
+  const venda = vendaCorrigindo ? vendaOuEncomenda(vendaCorrigindo) : null;
+  const encomenda = !!(venda && venda.entrega);
   const aviso = document.getElementById('vendaAviso');
   const btnLimpar = document.getElementById('btnLimparVenda');
-  document.getElementById('vendaTitulo').textContent = venda ? '✏️ Corrigir venda' : 'Nova venda';
-  document.getElementById('btnFinalizarVenda').textContent = venda ? 'Salvar correção' : 'Finalizar venda';
+  document.getElementById('vendaTitulo').textContent = encomenda ? '✏️ Mudar encomenda' : (venda ? '✏️ Corrigir venda' : 'Nova venda');
   btnLimpar.textContent = venda ? 'Desistir' : 'Limpar';
   btnLimpar.classList.toggle('hidden', !venda && !itensVendaAtual.length);
   aviso.textContent = venda
-    ? `${venda.clienteId ? `Venda de ${venda.clienteNome}` : 'Venda avulsa'} · ${formatarDataHora(venda.data)} · ${formatarMoeda(venda.total)}. Mude o que estiver errado e toque em "Salvar correção".${vendaGuardada ? ' A venda que você tinha começado volta depois.' : ''}`
+    ? `${encomenda ? `Encomenda de ${nomeDaEncomenda(venda)} · ${textoDia(venda.entrega)}` : `${venda.clienteId || nomeSemCadastro(venda) ? `Venda de ${venda.clienteNome}` : 'Venda avulsa'} · ${formatarDataHora(venda.data)}`} · ${formatarMoeda(venda.total)}. Mude o que ${encomenda ? 'precisar' : 'estiver errado'} e toque em "${encomenda ? 'Salvar encomenda' : 'Salvar correção'}".${vendaGuardada ? ' A venda que você tinha começado volta depois.' : ''}`
     : 'Esta venda ficou começada. Continue de onde parou ou toque em "Limpar".';
   aviso.classList.toggle('hidden', !venda && !(vendaRetomada && itensVendaAtual.length));
 }
@@ -3486,15 +3567,15 @@ document.getElementById('btnLimparVenda').addEventListener('click', () => {
   if (!vendaCorrigindo && !confirm('Apagar os itens desta venda que você começou?')) return;
   const corrigindo = !!vendaCorrigindo;
   terminarVenda();
-  mostrarToast(corrigindo ? 'A venda continua como estava.' : 'Venda limpa.');
+  mostrarToast(corrigindo ? 'Ficou como estava.' : 'Venda limpa.');
 });
 ['vendaCliente', 'vendaFormaPagamento'].forEach((id) => document.getElementById(id).addEventListener('change', guardarVendaComecada));
 
-function corrigirVenda(id) {
-  const venda = carregar(CHAVES.vendas).find((v) => v.id === id);
+function corrigirVenda(id) { // serve para a venda registrada e para a encomenda
+  const venda = vendaOuEncomenda(id);
   if (!venda) return;
   if (vendaCorrigindo && vendaCorrigindo !== id
-    && !confirm('Você ainda não salvou a correção de outra venda.\n\nDeixar aquela como estava e corrigir esta?')) return;
+    && !confirm('Você ainda não salvou o que estava mudando em outra venda.\n\nDeixar aquela como estava e abrir esta?')) return;
   if (!vendaCorrigindo && itensVendaAtual.length) vendaGuardada = formVenda();
   vendaCorrigindo = id;
   vendaRetomada = false;
@@ -3502,7 +3583,7 @@ function corrigirVenda(id) {
     itens: (venda.itens || []).map((i) => ({ ...i })),
     clienteId: venda.clienteId,
     forma: venda.formaPagamento,
-    dia: diaDe(venda.data),
+    dia: venda.entrega || diaDe(venda.data),
     desconto: venda.descontoPercentual || venda.desconto || '',
     descontoTipo: venda.descontoPercentual ? 'porcento' : 'reais'
   });
@@ -3580,76 +3661,294 @@ function atualizarTotalVenda() {
 }
 ligarCamposDesconto('vendaDesconto', 'vendaDescontoTipo', atualizarTotalVenda);
 
-// Data da venda: "hoje", ou o dia passado que a pessoa escolheu para esta venda
+// Data da venda: "hoje", um dia passado (venda esquecida) ou um dia que ainda vem (encomenda)
+const DIAS_MAX_ENCOMENDA = 365;
+function diaDaquiA(dias) { const d = new Date(); d.setDate(d.getDate() + dias); return dataLocalISO(d); }
+const RESUMO_ENCOMENDA = 'O estoque, o fiado e o caixa só mudam quando você tocar em "Entreguei".';
+// Botões "Hoje" e "Amanhã" que preenchem um campo de data
+function ligarAtalhosDia(idAtalhos, idCampo, aoEscolher) {
+  const campo = document.getElementById(idCampo);
+  campo.addEventListener('change', aoEscolher);
+  document.querySelectorAll(`#${idAtalhos} [data-daqui]`).forEach((b) => b.addEventListener('click', () => {
+    campo.value = diaDaquiA(Number(b.dataset.daqui));
+    aoEscolher();
+  }));
+}
+function marcarAtalhosDia(idAtalhos, dia) {
+  document.querySelectorAll(`#${idAtalhos} [data-daqui]`).forEach((b) => b.classList.toggle('active', dia === diaDaquiA(Number(b.dataset.daqui))));
+}
 function prepararDataVenda() {
   const campo = document.getElementById('vendaData');
-  campo.max = hojeISO();
+  campo.max = diaDaquiA(DIAS_MAX_ENCOMENDA);
   campo.value = diaVendaEscolhido || hojeISO();
   atualizarAvisoDataVenda();
 }
 function atualizarAvisoDataVenda() {
-  const dia = document.getElementById('vendaData').value;
-  document.getElementById('vendaDataAviso').classList.toggle('hidden', !!vendaCorrigindo || !dia || dia === hojeISO());
+  const dia = document.getElementById('vendaData').value, hoje = hojeISO();
+  const mudando = vendaCorrigindo ? vendaOuEncomenda(vendaCorrigindo) : null;
+  const eraEncomenda = !!(mudando && mudando.entrega), encomenda = eraEncomenda || dia > hoje;
+  const aviso = document.getElementById('vendaDataAviso');
+  document.getElementById('vendaDataRotulo').textContent = encomenda ? 'Data da entrega' : 'Data da venda';
+  marcarAtalhosDia('vendaDataAtalhos', dia);
+  if (encomenda && !eraEncomenda) aviso.textContent = `📦 Encomenda para ${textoDia(dia)}. Fica guardada e aparece no Início no dia. ${RESUMO_ENCOMENDA}`;
+  else aviso.textContent = '📅 Venda com data passada: ela entra no dia escolhido (bom pra lançar venda que ficou esquecida).';
+  aviso.classList.toggle('hidden', !dia || eraEncomenda || (!encomenda && (!!mudando || dia === hoje)));
+  document.getElementById('btnFinalizarVenda').textContent = eraEncomenda ? 'Salvar encomenda'
+    : (encomenda ? (mudando ? 'Salvar como encomenda' : 'Guardar encomenda') : (mudando ? 'Salvar correção' : 'Finalizar venda'));
 }
-document.getElementById('vendaData').addEventListener('change', () => {
+ligarAtalhosDia('vendaDataAtalhos', 'vendaData', () => {
   const dia = document.getElementById('vendaData').value;
   diaVendaEscolhido = vendaCorrigindo || dia !== hojeISO() ? dia : '';
   atualizarAvisoDataVenda();
   guardarVendaComecada();
 });
-// App deixado aberto de um dia para o outro: o "hoje" do campo acompanha o relógio
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') prepararDataVenda(); });
+// App deixado aberto de um dia para o outro: o "hoje" do campo, as encomendas e os fixos do dia acompanham o relógio
+let diaNaTela = hojeISO();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  prepararDataVenda();
+  if (diaNaTela === hojeISO()) return;
+  diaNaTela = hojeISO();
+  if (!document.getElementById('modalEncomendas').classList.contains('hidden')) renderEncomendas();
+  reexibirTelaAtual();
+});
 
 document.getElementById('btnFinalizarVenda').addEventListener('click', () => {
   if (itensVendaAtual.length === 0) { mostrarToast('Adicione ao menos um item.'); return; }
 
-  const clienteId = document.getElementById('vendaCliente').value;
+  let clienteId = document.getElementById('vendaCliente').value;
   const formaPagamento = document.getElementById('vendaFormaPagamento').value;
   if (formaPagamento === 'Fiado' && !clienteId) { mostrarToast('Selecione um cliente para venda fiado.'); return; }
-  const vendas = carregar(CHAVES.vendas);
+  const vendas = carregar(CHAVES.vendas), encomendas = carregar(CHAVES.encomendas);
   const antiga = vendaCorrigindo ? vendas.find((v) => v.id === vendaCorrigindo) : null;
-  if (vendaCorrigindo && !antiga) {
+  const guardada = vendaCorrigindo && !antiga ? encomendas.find((e) => e.id === vendaCorrigindo) : null;
+  const mudando = antiga || guardada;
+  if (vendaCorrigindo && !mudando) {
     terminarVenda();
     mostrarToast('Essa venda foi cancelada em outro aparelho: não há o que corrigir.');
     return;
   }
-  const diaVenda = diaVendaEscolhido || (antiga ? diaDe(antiga.data) : hojeISO());
-  if (diaVenda > hojeISO()) { mostrarToast('A data da venda não pode ser no futuro.'); return; }
+  const diaVenda = diaVendaEscolhido || (mudando ? mudando.entrega || diaDe(mudando.data) : hojeISO());
+  if (diaVenda > diaDaquiA(DIAS_MAX_ENCOMENDA)) { mostrarToast('Confira a data da entrega: ela está muito longe.'); return; }
+  const encomenda = !!guardada || diaVenda > hojeISO();
 
   const contas = contasDaVenda(itensVendaAtual.reduce((s, i) => s + i.quantidade * i.precoUnitario, 0), 'vendaDesconto', 'vendaDescontoTipo');
   if (contas.erro) { mostrarToast(contas.erro); return; }
+  // Encomenda sem cliente escolhido: pergunta o nome, para saber de quem é (não precisa ter cadastro)
+  let nomeSolto = mudando && !clienteId && !mudando.clienteId ? nomeSemCadastro(mudando) : '';
+  if (encomenda && !clienteId) {
+    nomeSolto = prompt('De quem é esta encomenda? Escreva o nome.\n(Se a pessoa já é cadastrada, toque em Cancelar e escolha o cliente na lista.)', nomeSolto);
+    if (nomeSolto === null) return;
+    const cadastrado = carregar(CHAVES.clientes).find((c) => normalizarCultura(c.nome) === normalizarCultura(nomeSolto));
+    if (cadastrado) clienteId = cadastrado.id; // escreveu o nome igual ao do cadastro
+  }
   const cliente = clienteId ? carregar(CHAVES.clientes).find((c) => c.id === clienteId) : null;
-  const clienteExcluido = antiga && clienteId && !cliente && clienteId === antiga.clienteId;
+  const clienteExcluido = mudando && clienteId && !cliente && clienteId === mudando.clienteId;
 
   // Correção: continua a mesma venda (número, pedido do catálogo e hora, se o dia não mudou)
-  const { subtotal, desconto, descontoPercentual, ...mantem } = antiga || {};
+  const { subtotal, desconto, descontoPercentual, data, entrega, anotada, ...mantem } = mudando || {};
   const venda = {
     ...mantem,
-    id: antiga ? antiga.id : gerarId(),
-    data: antiga && diaDe(antiga.data) === diaVenda ? antiga.data : dataHoraDeDia(diaVenda),
+    id: mudando ? mudando.id : gerarId(),
+    // Encomenda tem o dia da entrega no lugar da data: só ganha data de venda no "Entreguei"
+    ...(encomenda ? { entrega: diaVenda, anotada: anotada || new Date().toISOString() }
+      : { data: data && diaDe(data) === diaVenda ? data : dataHoraDeDia(diaVenda) }),
     clienteId: clienteId || '',
-    clienteNome: cliente ? cliente.nome : (clienteExcluido ? antiga.clienteNome : 'Venda avulsa'),
+    clienteNome: cliente ? cliente.nome : (clienteExcluido ? mudando.clienteNome : nomeSolto.trim().slice(0, 60) || 'Venda avulsa'),
     itens: itensVendaAtual,
     total: contas.total,
     formaPagamento,
     ...camposDescontoVenda(contas)
   };
-  if (antiga) vendas[vendas.indexOf(antiga)] = venda; else vendas.push(venda);
-  salvar(CHAVES.vendas, vendas);
-
-  // Estoque: tira o que saiu nesta venda e, na correção, devolve o que a venda antiga tinha tirado
-  const tirar = {};
-  venda.itens.forEach((i) => { tirar[i.produtoId] = (tirar[i.produtoId] || 0) + i.quantidade; });
-  ((antiga && antiga.itens) || []).forEach((i) => { tirar[i.produtoId] = (tirar[i.produtoId] || 0) - i.quantidade; });
-  const produtos = carregar(CHAVES.produtos);
-  produtos.forEach((p) => { if (tirar[p.id]) p.estoqueAtual = arred(p.estoqueAtual - tirar[p.id]); });
-  salvar(CHAVES.produtos, produtos);
+  if (encomenda) {
+    if (guardada) encomendas[encomendas.indexOf(guardada)] = venda; else encomendas.push(venda);
+    salvar(CHAVES.encomendas, encomendas);
+    if (antiga) salvar(CHAVES.vendas, vendas.filter((v) => v !== antiga)); // era venda e virou encomenda
+  } else {
+    if (antiga) vendas[vendas.indexOf(antiga)] = venda; else vendas.push(venda);
+    salvar(CHAVES.vendas, vendas);
+  }
+  // Tira o que saiu nesta venda e, na correção, devolve o que a venda antiga tinha tirado
+  acertarEstoque(encomenda ? [] : venda.itens, (antiga && antiga.itens) || []);
 
   terminarVenda();
   renderVendasRecentes();
-  if (antiga) mostrarToast('Venda corrigida. O estoque e o fiado já foram acertados.');
+  atualizarBadgesEncomendas();
+  if (encomenda) mostrarToast(`📦 Encomenda ${guardada ? 'salva' : 'guardada'} para ${textoDia(diaVenda)}.`, 3500);
+  else if (antiga) mostrarToast('Venda corrigida. O estoque e o fiado já foram acertados.');
   else mostrarToast(diaVenda === hojeISO() ? 'Venda registrada com sucesso.' : `Venda registrada no dia ${formatarDataBR(diaVenda)}.`);
 });
+function acertarEstoque(saem, voltam) {
+  const tirar = {};
+  saem.forEach((i) => { tirar[i.produtoId] = (tirar[i.produtoId] || 0) + i.quantidade; });
+  voltam.forEach((i) => { tirar[i.produtoId] = (tirar[i.produtoId] || 0) - i.quantidade; });
+  if (!Object.values(tirar).some((q) => q)) return;
+  const produtos = carregar(CHAVES.produtos);
+  produtos.forEach((p) => { if (tirar[p.id]) p.estoqueAtual = arred(p.estoqueAtual - tirar[p.id]); });
+  salvar(CHAVES.produtos, produtos);
+}
+
+// -------------------- ENCOMENDAS (venda com entrega em outro dia) --------------------
+// Ficam numa lista à parte e não contam em nada. No "Entreguei" viram venda, com o mesmo número.
+function vendaOuEncomenda(id) {
+  return carregar(CHAVES.vendas).find((v) => v.id === id) || carregar(CHAVES.encomendas).find((e) => e.id === id) || null;
+}
+function encomendasAte(dia) {
+  return carregar(CHAVES.encomendas).filter((e) => e.entrega && (!dia || e.entrega <= dia))
+    .sort((a, b) => a.entrega.localeCompare(b.entrega) || String(a.anotada).localeCompare(String(b.anotada)));
+}
+// Nome escrito numa encomenda de quem não tem cadastro ('' = venda avulsa comum)
+function nomeSemCadastro(v) { return !v.clienteId && v.clienteNome && v.clienteNome !== 'Venda avulsa' ? v.clienteNome : ''; }
+function nomeDaEncomenda(e) {
+  if (!e.clienteId) return nomeSemCadastro(e) || 'Sem cliente';
+  const cliente = carregar(CHAVES.clientes).find((c) => c.id === e.clienteId);
+  return cliente ? cliente.nome : e.clienteNome;
+}
+// Venda nova: hoje ou dia passado entra nas vendas e sai do estoque; dia que ainda vem vira encomenda
+function guardarVendaNova(venda, dia) {
+  const encomenda = dia > hojeISO(), chave = encomenda ? CHAVES.encomendas : CHAVES.vendas;
+  const quando = encomenda ? { entrega: dia, anotada: new Date().toISOString() } : { data: dataHoraDeDia(dia) };
+  salvar(chave, [...carregar(chave), { ...venda, ...quando }]);
+  if (!encomenda) acertarEstoque(venda.itens, []);
+  atualizarBadgesEncomendas();
+}
+// "hoje, sábado 26/12", "amanhã, domingo 27/12", "ontem, sexta 25/12", "quinta, 31/12"
+function textoDia(dia) {
+  const perto = { '-1': 'amanhã', 0: 'hoje', 1: 'ontem' }[diasDesde(dia)];
+  const semana = NOME_DIA[diaDaSemana(dia)], data = formatarDataBR(dia).slice(0, 5);
+  return perto ? `${perto}, ${semana} ${data}` : `${semana}, ${data}`;
+}
+function atualizarBadgesEncomendas() {
+  [['badgeEncomendasInicio', encomendasAte(hojeISO()).length], ['badgeEncomendasVendas', encomendasAte().length]].forEach(([id, n]) => {
+    const el = document.getElementById(id);
+    el.textContent = n;
+    el.classList.toggle('hidden', n === 0);
+  });
+}
+// O que separar para as encomendas de um dia. "estoque" é o que sobrou depois dos dias anteriores.
+function separarEncomendas(lista, estoque) {
+  const soma = {};
+  lista.forEach((e) => (e.itens || []).forEach((i) => {
+    const s = (soma[i.produtoId] = soma[i.produtoId] || { id: i.produtoId, nome: i.nome, qtd: 0 });
+    s.qtd = arred(s.qtd + i.quantidade);
+  }));
+  return Object.values(soma).sort((a, b) => ordemDeNomes.compare(a.nome, b.nome)).map((s) => {
+    const falta = s.id in estoque ? Math.max(0, arred(s.qtd - Math.max(0, estoque[s.id]))) : 0;
+    if (s.id in estoque) estoque[s.id] -= s.qtd;
+    return `${formatarQtd(s.qtd)} ${s.nome}${falta ? ` (colher mais ${formatarQtd(falta)})` : ''}`;
+  }).join(', ');
+}
+// Na lista o dia já está no título de cima; no Início, a atrasada diz o dia no próprio cartão
+function cartaoEncomenda(e, noInicio) {
+  const formas = Object.values(FORMAS_PAGAMENTO_FALADAS);
+  return `<div class="pedido-card">
+      <div class="topo"><strong style="font-size:0.95rem">${escapeHTML(nomeDaEncomenda(e))}</strong><strong style="font-size:0.95rem;white-space:nowrap">${formatarMoeda(e.total)}</strong></div>
+      ${noInicio && e.entrega < hojeISO() ? `<small class="aviso-atraso">⏰ Era para ${textoDia(e.entrega)}: entregou?</small>` : ''}
+      <div class="itens" style="margin:4px 0 8px">${escapeHTML((e.itens || []).map((i) => `${formatarQtd(i.quantidade)} ${i.nome}`).join(', '))}</div>
+      <label class="paga-com">Paga com <select data-forma="${e.id}">${formas.map((f) => `<option${f === e.formaPagamento ? ' selected' : ''}>${f}</option>`).join('')}</select>${e.desconto > 0 ? ` <span>🏷️ − ${formatarMoeda(e.desconto)}</span>` : ''}</label>
+      <div class="acoes-pedido">
+        <button class="primario" data-entreguei="${e.id}">✅ Entreguei</button>
+        <button class="fantasma" data-mudar="${e.id}">✏️ Mudar</button>
+        <button class="perigo" data-cancelar="${e.id}">Cancelar</button>
+      </div>
+    </div>`;
+}
+function renderEncomendas() {
+  const el = document.getElementById('listaEncomendas');
+  const todas = encomendasAte(), hoje = hojeISO();
+  if (!todas.length) { el.innerHTML = '<p class="vazio">Nenhuma encomenda para entregar.</p>'; return; }
+  const estoque = {};
+  carregar(CHAVES.produtos).forEach((p) => { estoque[p.id] = Number(p.estoqueAtual) || 0; });
+  el.innerHTML = [...new Set(todas.map((e) => e.entrega))].map((dia) => {
+    const doDia = todas.filter((e) => e.entrega === dia), quando = textoDia(dia);
+    return `<p class="dia-encomenda">
+        <strong class="${dia < hoje ? 'atrasada' : ''}">${dia < hoje ? `⏰ Era para ${quando}: entregou?` : quando[0].toUpperCase() + quando.slice(1)}</strong>
+        <span>${doDia.length} encomenda${doDia.length > 1 ? 's' : ''} · ${formatarMoeda(doDia.reduce((s, e) => s + e.total, 0))}<br>🧺 Separar: ${escapeHTML(separarEncomendas(doDia, estoque))}</span>
+      </p>` + doDia.map((e) => cartaoEncomenda(e)).join('');
+  }).join('');
+  ligarBotoesEncomenda(el);
+}
+function renderEncomendasDeHoje() {
+  const hoje = hojeISO(), todas = encomendasAte(), lista = todas.filter((e) => e.entrega <= hoje), depois = todas.length - lista.length;
+  const amanha = todas.filter((e) => e.entrega === diaDaquiA(1)).length;
+  atualizarBadgesEncomendas();
+  document.getElementById('dashEncomendasBox').classList.toggle('hidden', !todas.length);
+  document.getElementById('dashEncomendasTitulo').textContent = !lista.length || lista.some((e) => e.entrega < hoje) ? '📦 Encomendas' : '📦 Encomendas de hoje';
+  const btn = document.getElementById('btnProximasEncomendas');
+  btn.classList.toggle('hidden', !depois);
+  btn.textContent = amanha ? `Para amanhã: ${amanha} encomenda${amanha > 1 ? 's' : ''}. Ver a lista` : `Próximas encomendas: ${depois}. Ver a lista`;
+  const el = document.getElementById('dashEncomendas');
+  el.innerHTML = lista.map((e) => cartaoEncomenda(e, true)).join('');
+  ligarBotoesEncomenda(el);
+}
+let ultimaEntregaMs = -1000;
+function ligarBotoesEncomenda(el) {
+  el.querySelectorAll('[data-entreguei]').forEach((b) => b.addEventListener('click', () => {
+    // Toque duplo: a lista sobe e o segundo toque cairia na encomenda de baixo
+    if (performance.now() - ultimaEntregaMs < 700) return;
+    ultimaEntregaMs = performance.now();
+    entregarEncomenda(b.dataset.entreguei);
+  }));
+  el.querySelectorAll('[data-mudar]').forEach((b) => b.addEventListener('click', () => corrigirVenda(b.dataset.mudar)));
+  el.querySelectorAll('[data-cancelar]').forEach((b) => b.addEventListener('click', () => cancelarEncomenda(b.dataset.cancelar)));
+  // Na hora de entregar é que se sabe como vai pagar: troca ali mesmo
+  el.querySelectorAll('[data-forma]').forEach((s) => s.addEventListener('change', () => {
+    const encomendas = carregar(CHAVES.encomendas), e = encomendas.find((x) => x.id === s.dataset.forma);
+    if (!e) { mostrarEncomendasDeNovo(); return; }
+    if (s.value === 'Fiado' && !e.clienteId) {
+      s.value = e.formaPagamento;
+      mostrarToast('Fiado precisa de um cliente. Toque em "Mudar" para escolher quem é.', 4000);
+      return;
+    }
+    e.formaPagamento = s.value;
+    salvar(CHAVES.encomendas, encomendas);
+  }));
+}
+// Depois de entregar ou cancelar: refaz o que está na tela
+function mostrarEncomendasDeNovo() {
+  if (document.getElementById('painelInicioDashboard').style.display !== 'none') renderDashboard();
+  renderEncomendas();
+  renderVendasRecentes();
+  atualizarBadgesEncomendas();
+}
+function entregarEncomenda(id) {
+  const encomendas = carregar(CHAVES.encomendas), e = encomendas.find((x) => x.id === id);
+  if (!e) { mostrarEncomendasDeNovo(); mostrarToast('Essa encomenda já foi resolvida em outro aparelho.'); return; }
+  const cliente = e.clienteId ? carregar(CHAVES.clientes).find((c) => c.id === e.clienteId) : null;
+  if (e.formaPagamento === 'Fiado' && !cliente) { mostrarToast('Fiado precisa de um cliente, e o desta encomenda foi excluído. Toque em "Mudar".', 5000); return; }
+  const hoje = hojeISO(), dia = e.entrega < hoje ? e.entrega : hoje; // saiu antes do dia: vale hoje
+  const { entrega, anotada, ...resto } = e;
+  const vendas = carregar(CHAVES.vendas);
+  if (!vendas.some((v) => v.id === id)) {
+    vendas.push({ ...resto, data: dataHoraDeDia(dia), clienteNome: cliente ? cliente.nome : e.clienteNome });
+    salvar(CHAVES.vendas, vendas);
+    acertarEstoque(e.itens || [], []);
+  }
+  salvar(CHAVES.encomendas, encomendas.filter((x) => x.id !== id));
+  if (vendaCorrigindo === id) terminarVenda();
+  mostrarEncomendasDeNovo();
+  mostrarToast(`Entregue! Venda de ${formatarMoeda(e.total)} (${e.formaPagamento}) registrada${dia < hoje ? ` no dia ${formatarDataBR(dia).slice(0, 5)}` : ''}.`, 3500);
+}
+function cancelarEncomenda(id) {
+  const encomendas = carregar(CHAVES.encomendas), e = encomendas.find((x) => x.id === id);
+  if (!e) { mostrarEncomendasDeNovo(); return; }
+  if (!confirm(`Cancelar a encomenda de ${nomeDaEncomenda(e)} para ${textoDia(e.entrega)}?`)) return;
+  salvar(CHAVES.encomendas, encomendas.filter((x) => x.id !== id));
+  if (e.pedidoId) { // veio do catálogo: o pedido volta para a lista de novos
+    salvar(CHAVES.pedidosProcessados, carregar(CHAVES.pedidosProcessados).filter((x) => x.pedidoId !== e.pedidoId));
+    atualizarBadgesPedidos();
+  }
+  if (vendaCorrigindo === id) terminarVenda();
+  mostrarEncomendasDeNovo();
+  mostrarToast(e.pedidoId ? 'Encomenda cancelada. O pedido do catálogo voltou para os novos.' : 'Encomenda cancelada.', 3000);
+}
+function abrirEncomendas() {
+  renderEncomendas();
+  document.getElementById('modalEncomendas').classList.remove('hidden');
+}
+document.getElementById('btnEncomendas').addEventListener('click', abrirEncomendas);
+document.getElementById('btnProximasEncomendas').addEventListener('click', abrirEncomendas);
+document.getElementById('btnFecharEncomendas').addEventListener('click', () => document.getElementById('modalEncomendas').classList.add('hidden'));
 
 let limiteVendasRecentes = 10;
 function renderVendasRecentes() {
@@ -4147,7 +4446,7 @@ function mostrarDetalheBancada(numero) {
 function abrirMapaHorta() {
   editandoMapa = false;
   document.getElementById('btnSalvarMapaHorta').classList.add('hidden');
-  document.getElementById('btnEditarMapaHorta').textContent = '✏️ Editar bancadas';
+  document.getElementById('btnEditarMapaHorta').classList.remove('hidden');
   document.getElementById('mapaHortaInstrucao').textContent = 'Toque numa bancada pra ver o que está plantado nela.';
   document.getElementById('detalheBancada').innerHTML = '<p class="vazio" style="margin:0">Toque numa bancada acima.</p>';
   renderMapaHorta();
@@ -4684,22 +4983,24 @@ function reabrirTarefa(id) {
 function avisarTarefaWhatsapp(id) {
   const t = carregar(CHAVES.tarefas).find((x) => x.id === id);
   const responsavel = carregarResponsavel();
-  if (!responsavel.telefone) {
+  // Tarefa de outra pessoa: o telefone guardado não é o dela, então o WhatsApp abre para escolher o contato
+  const deOutra = !!t.responsavel && normalizarCultura(t.responsavel) !== normalizarCultura(responsavel.nome);
+  if (!deOutra && !responsavel.telefone) {
     mostrarToast('Configure o telefone do responsável primeiro (botão "⚙ Responsável").');
     return;
   }
   const mensagem = `Oi ${t.responsavel || responsavel.nome}! Passando a tarefa: "${t.titulo}", prazo ${formatarDataBR(t.dataPrevista)}. ${t.observacao ? 'Obs: ' + t.observacao : ''}`;
-  const telefone = responsavel.telefone.length <= 11 ? '55' + responsavel.telefone : responsavel.telefone;
-  window.open(`https://wa.me/${telefone}?text=${encodeURIComponent(mensagem)}`, '_blank');
+  window.open(`https://wa.me/${deOutra ? '' : telefoneWhats(responsavel.telefone)}?text=${encodeURIComponent(mensagem)}`, '_blank');
 }
 
 // -------------------- CONFIGURAR RESPONSÁVEL PADRÃO --------------------
-document.getElementById('btnConfigResponsavel').addEventListener('click', () => {
+function abrirResponsavel() {
   const r = carregarResponsavel();
   document.getElementById('respNome').value = r.nome || '';
   document.getElementById('respTelefone').value = r.telefone || '';
   document.getElementById('modalResponsavel').classList.remove('hidden');
-});
+}
+document.getElementById('btnConfigResponsavel').addEventListener('click', abrirResponsavel);
 document.getElementById('btnCancelarResponsavel').addEventListener('click', () => document.getElementById('modalResponsavel').classList.add('hidden'));
 document.getElementById('btnSalvarResponsavel').addEventListener('click', () => {
   salvarResponsavel({
@@ -5403,11 +5704,16 @@ function fiadoEmAbertoPorCompra(dados) {
       const abate = Math.min(pago, total);
       pago -= abate;
       const dias = diasDesde(diaDe(v.data));
-      if (total - abate > 0.009) abertas.push({ dias: Number.isFinite(dias) ? Math.max(0, dias) : 0, valor: total - abate });
+      if (total - abate > 0.009) abertas.push({ dias: Number.isFinite(dias) ? Math.max(0, dias) : 0, valor: total - abate, pago: abate, venda: v });
     });
     if (abertas.length) resultado.push({ clienteId, abertas, valor: abertas.reduce((s, a) => s + a.valor, 0), maisAntiga: abertas[0].dias });
   });
   return resultado;
+}
+
+// A conta de um cliente: { abertas, valor, maisAntiga } (null = não deve nada)
+function contaDoFiado(cliente) {
+  return fiadoEmAbertoPorCompra({ clientes: [cliente], vendas: carregar(CHAVES.vendas), pagamentos: carregar(CHAVES.pagamentos) })[0] || null;
 }
 
 function renderRelatorioFiado(dados) {
@@ -5865,6 +6171,11 @@ document.getElementById('btnSalvarServico').addEventListener('click', () => {
   if (forma === 'Fiado' && !cliente) { mostrarToast('No fiado, informe o nome do cliente.'); return; }
 
   const idExistente = document.getElementById('servicoId').value;
+  // Fiado com parcelas recebidas que agora foi marcado como pago: as parcelas ficam, e o que faltava entra hoje.
+  // Continua "Fiado" (quitado) para cada valor contar no mês em que entrou.
+  const recebido = idExistente && forma !== 'Fiado' ? pagamentosDoServico(idExistente).reduce((t, p) => t + p.valor, 0) : 0;
+  const temParcelas = recebido > 0.009, falta = temParcelas ? arred(valor - recebido, 2) : 0;
+  if (falta > 0.009 && !confirm(`Este serviço já tem ${formatarMoeda(recebido)} recebidos em parcelas. Faltam ${formatarMoeda(falta)}.\n\nO cliente pagou o que faltava?\n\nOK = anotar ${formatarMoeda(falta)} como recebidos hoje.\nCancelar = não mudar nada.`)) return;
   const servicos = carregar(CHAVES.servicos);
   const servico = {
     id: idExistente || gerarId(),
@@ -5872,7 +6183,7 @@ document.getElementById('btnSalvarServico').addEventListener('click', () => {
     descricao: document.getElementById('servicoDescricao').value.trim(),
     cliente, telefone, valor,
     data: document.getElementById('servicoData').value || hojeISO(),
-    formaPagamento: forma
+    formaPagamento: temParcelas ? 'Fiado' : forma
   };
   const idx = servicos.findIndex((x) => x.id === servico.id);
   if (idx >= 0) servicos[idx] = servico; else servicos.push(servico);
@@ -5886,14 +6197,11 @@ document.getElementById('btnSalvarServico').addEventListener('click', () => {
       salvar(CHAVES.pagamentosServicos, pags);
     }
   }
-  if (forma !== 'Fiado') {
-    // Se deixou de ser fiado, os pagamentos parciais antigos não fazem mais sentido.
-    salvar(CHAVES.pagamentosServicos, carregar(CHAVES.pagamentosServicos).filter((p) => p.servicoId !== servico.id));
-  }
+  if (falta > 0.009) salvar(CHAVES.pagamentosServicos, [...carregar(CHAVES.pagamentosServicos), { id: gerarId(), servicoId: servico.id, valor: falta, data: hojeISO() }]);
   document.getElementById('modalServico').classList.add('hidden');
   document.getElementById('servicosMes').value = servico.data.slice(0, 7);
   renderServicos();
-  mostrarToast('Serviço salvo.');
+  mostrarToast(temParcelas ? 'Fiado quitado! As parcelas continuam guardadas.' : 'Serviço salvo.', temParcelas ? 3500 : 2400);
 });
 
 document.getElementById('btnExcluirServico').addEventListener('click', () => {
@@ -6518,11 +6826,7 @@ document.getElementById('btnFecharBackup').addEventListener('click', () => docum
 document.getElementById('btnExportarBackup').addEventListener('click', () => exportarBackup(false));
 
 function exportarBackup(automatico, sufixo) {
-  const dump = {};
-  Object.values(CHAVES).forEach((chave) => { dump[chave] = carregar(chave); });
-  dump[CHAVE_RESPONSAVEL] = carregarResponsavel();
-  dump[CHAVE_CONFIG_PESSOAL] = carregarConfigPessoal();
-  dump._exportadoEm = new Date().toISOString();
+  const dump = { ...empacotarDump(), _exportadoEm: new Date().toISOString() };
   const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -6551,9 +6855,10 @@ async function desenharBannerPdf(doc) {
   if (!banner) return 20; // y inicial padrão sem banner
   const dim = await dimensoesImagem(banner);
   if (!dim) return 20;
-  const larguraPdf = 182; // largura útil (A4 210mm - margens de 14mm)
-  const alturaPdf = larguraPdf * (dim.h / dim.w);
-  doc.addImage(banner, 'JPEG', 14, 10, larguraPdf, alturaPdf);
+  let larguraPdf = 182; // largura útil (A4 210mm - margens de 14mm)
+  let alturaPdf = larguraPdf * (dim.h / dim.w);
+  if (alturaPdf > 60) { alturaPdf = 60; larguraPdf = alturaPdf * (dim.w / dim.h); } // banner em pé: o texto precisa caber embaixo
+  try { doc.addImage(banner, 'JPEG', (210 - larguraPdf) / 2, 10, larguraPdf, alturaPdf); } catch (e) { return 20; } // imagem inválida: segue sem
   return 10 + alturaPdf + 10;
 }
 
@@ -6673,6 +6978,7 @@ document.getElementById('btnSalvarDadosDocumentos').addEventListener('click', ()
     telefoneDocs: document.getElementById('docTelefone').value.trim(),
     mensagemDocs: document.getElementById('docMensagem').value.trim()
   });
+  if (!soDigitos(carregarResponsavel().telefone)) agendarAtualizacaoCatalogo(); // é este telefone que vai no catálogo
   document.getElementById('modalDadosDocumentos').classList.add('hidden');
   const continuar = continuarDepoisDadosDocumentos;
   continuarDepoisDadosDocumentos = null;
@@ -6769,6 +7075,28 @@ async function textoComprovanteWhatsapp(venda, cliente) {
   return L.join('\n');
 }
 
+// Só o que falta pagar, da compra mais antiga para a mais nova. A soma das linhas é sempre o total.
+async function textoContaFiado(cliente) {
+  const dados = dadosDocumentos(), unidades = mapaUnidadesProdutos(), conta = contaDoFiado(cliente);
+  const anoAtual = hojeISO().slice(0, 4);
+  const dia = (v) => { const d = formatarDataBR(diaDe(v.data)); return d.slice(6) === anoAtual ? d.slice(0, 5) : d; };
+  const LIMITE = 20, antigas = conta.abertas.slice(0, -LIMITE), mostradas = conta.abertas.slice(-LIMITE);
+  const L = [`🌱 *${dados.nome}*`, '📒 *Conta do fiado (o que falta pagar)*', `👤 ${cliente.nome}`, `📅 Até ${new Date().toLocaleDateString('pt-BR')}`, LINHA_WHATS];
+  if (antigas.length) L.push(`🛒 ${antigas.length} compra${antigas.length > 1 ? 's' : ''} mais antiga${antigas.length > 1 ? 's' : ''} (${dia(antigas[0].venda)} a ${dia(antigas[antigas.length - 1].venda)}) — ${formatarMoeda(antigas.reduce((s, a) => s + a.valor, 0))}`);
+  mostradas.forEach((a) => {
+    L.push(`🛒 ${dia(a.venda)} — ${formatarMoeda(a.valor)}`);
+    const itens = itensDaVendaTexto(a.venda, unidades);
+    if (itens) L.push(`      _${itens}_`);
+    if (a.pago > 0.009) L.push(`      (compra de ${formatarMoeda(a.venda.total)}, já pagou ${formatarMoeda(a.pago)})`);
+  });
+  L.push(LINHA_WHATS, `💰 *Total a pagar: ${formatarMoeda(conta.valor)}*`);
+  const pix = await pixParaDocumentos();
+  if (pix) L.push(`💠 Para pagar no PIX: ${pix.chave}${pix.nome ? ` (${pix.nome})` : ''}`);
+  L.push(LINHA_WHATS, `${dados.mensagem} 🌱`);
+  if (dados.telefone) L.push(`📞 ${formatarTelefone(dados.telefone)}`);
+  return L.join('\n');
+}
+
 async function textoExtratoWhatsapp(cliente, vendasFiado, pagamentos) {
   const dados = dadosDocumentos();
   const unidades = mapaUnidadesProdutos();
@@ -6798,6 +7126,7 @@ async function textoExtratoWhatsapp(cliente, vendasFiado, pagamentos) {
     if (pix) L.push(`💠 Para pagar no PIX: ${pix.chave}${pix.nome ? ` (${pix.nome})` : ''}`);
   } else {
     L.push('✅ *Tudo pago — nada em aberto.*');
+    if (saldo < -0.009) L.push(`🟢 *Crédito para a próxima compra: ${formatarMoeda(-saldo)}*`);
   }
   L.push(LINHA_WHATS, `${dados.mensagem} 🌱`);
   if (dados.telefone) L.push(`📞 ${formatarTelefone(dados.telefone)}`);
@@ -7186,9 +7515,12 @@ function itensDaVendaTexto(venda, unidades) {
   return (venda.itens || []).map((i) => itemComUnidade(i, unidades)).join(', ');
 }
 
-async function gerarExtratoPdf(clienteId, modo) {
+// soAberto = conta do fiado: só as compras que faltam pagar, sem período
+async function gerarExtratoPdf(clienteId, modo, soAberto) {
   const cliente = carregar(CHAVES.clientes).find((c) => c.id === clienteId);
   if (!cliente) return;
+  const conta = soAberto ? contaDoFiado(cliente) : null;
+  if (soAberto && !conta) return;
   const dataInicio = document.getElementById('extratoPdfDataInicio').value; // "AAAA-MM-DD" ou ""
   const dataFim = document.getElementById('extratoPdfDataFim').value;
   const soFiado = document.getElementById('extratoPdfFiltro').value === 'fiado';
@@ -7198,7 +7530,7 @@ async function gerarExtratoPdf(clienteId, modo) {
     .sort((a, b) => a.data.localeCompare(b.data));
   const pagamentos = carregar(CHAVES.pagamentos).filter((p) => p.clienteId === clienteId && dentro(p.data))
     .sort((a, b) => a.data.localeCompare(b.data));
-  if (vendas.length === 0 && pagamentos.length === 0) { mostrarToast('Nenhuma movimentação encontrada nesse período.'); return; }
+  if (!conta && vendas.length === 0 && pagamentos.length === 0) { mostrarToast('Nenhuma movimentação encontrada nesse período.'); return; }
   if (modo !== 'imagem' && typeof window.jspdf === 'undefined') { mostrarToast('Sem conexão para gerar o PDF agora. Tente com internet (ou envie como imagem).'); return; }
 
   const totalCompras = vendas.reduce((s, v) => s + v.total, 0);
@@ -7212,27 +7544,46 @@ async function gerarExtratoPdf(clienteId, modo) {
     : 'Todo o histórico';
   const agora = new Date();
 
+  const titulo = `${conta ? 'Conta do fiado' : 'Extrato'} de ${cliente.nome}`, prefixo = conta ? 'conta_fiado' : 'extrato';
+  const quadroSaldo = emAberto
+    ? { rotulo: conta ? 'Total a pagar' : 'Saldo em aberto hoje', valor: formatarMoeda(saldo), cor: COR_PDF.vermelho, fundo: COR_PDF.vermelhoFundo, borda: [254, 202, 202] }
+    : { rotulo: saldo < -0.009 ? 'Crédito (pagou a mais)' : 'Saldo em aberto hoje', valor: saldo < -0.009 ? formatarMoeda(-saldo) : 'Tudo pago', cor: COR_PDF.verdeEscuro, fundo: COR_PDF.verdeFundo, borda: [187, 247, 208] };
+
   // O mesmo desenho serve para o PDF (A4) e para a imagem (folha mais estreita, letra maior).
   const desenhar = async (doc) => {
     const W = doc.internal.pageSize.getWidth(), CW = W - 28;
     // Folha estreita (imagem): data curta e coluna de data um pouco mais larga.
     const estreito = W < 200;
     const dataTabela = (iso) => { const d = formatarDataBR(diaDe(iso)); return estreito ? d.slice(0, 6) + d.slice(8) : d; };
-    let y = await cabecalhoPdf(doc, 'Extrato de compras', [`Emitido em ${agora.toLocaleDateString('pt-BR')}`, `às ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`]);
+    let y = await cabecalhoPdf(doc, conta ? 'Conta do fiado: o que falta pagar' : 'Extrato de compras', [`Emitido em ${agora.toLocaleDateString('pt-BR')}`, `às ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`]);
     y = blocoInfoPdf(doc, y, [
       ['Cliente', cliente.nome],
       ['Telefone', cliente.telefone ? formatarTelefone(cliente.telefone) : '-'],
-      ['Período', periodo],
-      ['Compras mostradas', soFiado ? 'Só as no fiado' : 'Todas']
+      ...(conta ? [] : [['Período', periodo], ['Compras mostradas', soFiado ? 'Só as no fiado' : 'Todas']])
     ]);
     y = cartoesResumoPdf(doc, y, [
-      { rotulo: 'Compras no período', valor: formatarMoeda(totalCompras) },
-      { rotulo: 'Pagamentos no período', valor: formatarMoeda(totalPago) },
-      emAberto
-        ? { rotulo: 'Saldo em aberto hoje', valor: formatarMoeda(saldo), cor: COR_PDF.vermelho, fundo: COR_PDF.vermelhoFundo, borda: [254, 202, 202] }
-        : { rotulo: 'Saldo em aberto hoje', valor: 'Tudo pago', cor: COR_PDF.verdeEscuro, fundo: COR_PDF.verdeFundo, borda: [187, 247, 208] }
+      ...(conta ? [{ rotulo: 'Compras em aberto', valor: String(conta.abertas.length) }]
+        : [{ rotulo: 'Compras no período', valor: formatarMoeda(totalCompras) }, { rotulo: 'Pagamentos no período', valor: formatarMoeda(totalPago) }]),
+      quadroSaldo
     ]);
-    if (vendas.length) {
+    if (conta) {
+      y = tabelaPdf(doc, y, {
+        titulo: 'Compras que faltam pagar',
+        colunas: [
+          { titulo: 'Data', largura: CW * (estreito ? 0.15 : 0.13) },
+          { titulo: 'Produtos', largura: CW * (estreito ? 0.65 : 0.67) },
+          { titulo: 'A pagar', largura: CW * 0.20, alinhar: 'right' }],
+        linhas: conta.abertas.map((a) => ({
+          celulas: [
+            dataTabela(a.venda.data),
+            { texto: itensDaVendaTexto(a.venda, unidades), detalhe: a.pago > 0.009 ? `Compra de ${formatarMoeda(a.venda.total)}, já pagou ${formatarMoeda(a.pago)}` : '' },
+            formatarMoeda(a.valor)
+          ]
+        })),
+        total: ['Total a pagar', formatarMoeda(saldo)]
+      });
+    }
+    if (!conta && vendas.length) {
       y = tabelaPdf(doc, y, {
         titulo: `Compras (${vendas.length})`,
         colunas: [
@@ -7251,7 +7602,7 @@ async function gerarExtratoPdf(clienteId, modo) {
         total: ['Total das compras', formatarMoeda(totalCompras)]
       });
     }
-    if (pagamentos.length) {
+    if (!conta && pagamentos.length) {
       y = tabelaPdf(doc, y, {
         titulo: `Pagamentos recebidos (${pagamentos.length})`,
         colunas: [{ titulo: 'Data', largura: CW * (estreito ? 0.15 : 0.13) }, { titulo: 'Descrição', largura: CW * (estreito ? 0.67 : 0.69) }, { titulo: 'Valor', largura: CW * 0.18, alinhar: 'right' }],
@@ -7281,14 +7632,14 @@ async function gerarExtratoPdf(clienteId, modo) {
   };
 
   if (modo === 'imagem') {
-    await documentoEmImagem(desenhar, 160, { rodape: true, nomeArquivo: nomeArquivoPdf('extrato', cliente.nome, 'png'), titulo: `Extrato de ${cliente.nome}` });
+    await documentoEmImagem(desenhar, 160, { rodape: true, nomeArquivo: nomeArquivoPdf(prefixo, cliente.nome, 'png'), titulo });
     return;
   }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
   await desenhar(doc);
   rodapesPdf(doc);
-  await entregarPdf(doc, nomeArquivoPdf('extrato', cliente.nome), modo, `Extrato de ${cliente.nome}`);
+  await entregarPdf(doc, nomeArquivoPdf(prefixo, cliente.nome), modo, titulo);
 }
 
 // Comprovante de uma venda: PDF estreito, estilo cupom (fica bom de ver no celular).
@@ -7429,6 +7780,7 @@ document.getElementById('fileImportarBackup').addEventListener('change', (e) => 
       });
       if (dump[CHAVE_RESPONSAVEL]) salvarResponsavel(dump[CHAVE_RESPONSAVEL]);
       if (dump[CHAVE_CONFIG_PESSOAL]) salvarConfigPessoal(dump[CHAVE_CONFIG_PESSOAL]);
+      if (dump[CHAVE_CONFIG_ADUBACAO]) gravarTexto(CHAVE_CONFIG_ADUBACAO, JSON.stringify(dump[CHAVE_CONFIG_ADUBACAO]));
       atualizarBannerBackup();
       mostrarToast('Backup importado com sucesso!');
       document.getElementById('modalBackup').classList.add('hidden');
@@ -7441,17 +7793,23 @@ document.getElementById('fileImportarBackup').addEventListener('change', (e) => 
   reader.readAsText(file, 'utf-8');
 });
 
+// Há quantos dias existe uma cópia dos dados fora do app: na nuvem ou num arquivo (Infinity = nunca).
+// Se nada mudou depois que a nuvem salvou, a cópia de lá está completa: conta como hoje.
+function diasSemCopia() {
+  const dias = (iso) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : Infinity);
+  const salvouNaNuvem = (lerStatusSync() || {}).ultimoOk;
+  return Math.min(dias(localStorage.getItem('hg_ultimo_backup')), salvouNaNuvem && !localStorage.getItem(SYNC_PENDENTE) ? 0 : dias(salvouNaNuvem));
+}
 function atualizarBannerBackup() {
-  const ultimo = localStorage.getItem('hg_ultimo_backup');
+  const dias = diasSemCopia();
   const banner = document.getElementById('bannerBackup');
   const texto = document.getElementById('bannerBackupTexto');
 
-  if (!ultimo) {
+  if (dias === Infinity) {
     texto.textContent = 'Você ainda não fez nenhum backup. Toque aqui para exportar agora.';
     banner.classList.remove('hidden');
     return;
   }
-  const dias = Math.floor((Date.now() - new Date(ultimo).getTime()) / 86400000);
   if (dias >= 7) {
     texto.textContent = `Seu último backup foi há ${dias} dias. Toque aqui para exportar agora.`;
     banner.classList.remove('hidden');
@@ -7461,14 +7819,10 @@ function atualizarBannerBackup() {
 }
 document.getElementById('bannerBackup').addEventListener('click', () => document.getElementById('modalBackup').classList.remove('hidden'));
 
-// Backup automático: se houver dados e o último backup tiver mais de 3 dias
-// (ou nunca ter sido feito), exporta um arquivo sozinho ao abrir o app.
+// Backup automático: há 3 dias ou mais sem nenhuma cópia (nem na nuvem, nem em arquivo),
+// exporta um arquivo sozinho ao abrir o app.
 function verificarBackupAutomatico() {
-  const temDados = Object.values(CHAVES).some((chave) => carregar(chave).length > 0);
-  if (!temDados) return;
-  const ultimo = localStorage.getItem('hg_ultimo_backup');
-  const dias = ultimo ? Math.floor((Date.now() - new Date(ultimo).getTime()) / 86400000) : Infinity;
-  if (dias >= 3) exportarBackup(true);
+  if (temDadosLocais() && diasSemCopia() >= 3) exportarBackup(true);
 }
 
 // ============================================================
@@ -7490,6 +7844,7 @@ function empacotarDump() {
   Object.values(CHAVES).forEach((chave) => { dump[chave] = carregar(chave); });
   dump[CHAVE_RESPONSAVEL] = carregarResponsavel();
   dump[CHAVE_CONFIG_PESSOAL] = carregarConfigPessoal();
+  if (localStorage.getItem(CHAVE_CONFIG_ADUBACAO)) dump[CHAVE_CONFIG_ADUBACAO] = carregarConfigAdubacao();
   return dump;
 }
 
@@ -7533,6 +7888,8 @@ function aplicarDump(dump) {
     });
     if (dump[CHAVE_RESPONSAVEL]) salvarResponsavel(dump[CHAVE_RESPONSAVEL]);
     if (dump[CHAVE_CONFIG_PESSOAL]) salvarConfigPessoal(dump[CHAVE_CONFIG_PESSOAL]);
+    // Celular novo recebe os ajustes da Adubação; quem já tem os seus fica com eles
+    if (dump[CHAVE_CONFIG_ADUBACAO] && !localStorage.getItem(CHAVE_CONFIG_ADUBACAO)) gravarTexto(CHAVE_CONFIG_ADUBACAO, JSON.stringify(dump[CHAVE_CONFIG_ADUBACAO]));
   } finally {
     aplicandoDumpDaNuvem = false;
   }
@@ -7555,15 +7912,22 @@ function atualizarUiNuvem(user) {
   atualizarStatusCatalogoUi();
 }
 
+// { ok, em, erro } do último envio + a última vez que deu certo
+function lerStatusSync() {
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(SYNC_STATUS) || 'null'); } catch (e) { /* estragado: como se não houvesse */ }
+  return st && { ...st, ultimoOk: st.ultimoOk || (st.ok ? st.em : '') };
+}
 function registrarStatusSync(ok, erro) {
-  try { localStorage.setItem(SYNC_STATUS, JSON.stringify({ ok, em: new Date().toISOString(), erro: erro || '' })); } catch (e) { /* memória cheia: só não mostra */ }
+  const em = new Date().toISOString(), antes = lerStatusSync();
+  try { localStorage.setItem(SYNC_STATUS, JSON.stringify({ ok, em, erro: erro || '', ultimoOk: ok ? em : (antes ? antes.ultimoOk : '') })); } catch (e) { /* memória cheia: só não mostra */ }
   atualizarStatusSyncUi();
+  atualizarBannerBackup();
 }
 function atualizarStatusSyncUi() {
   const el = document.getElementById('nuvemSyncInfo');
   if (!el) return;
-  let st = null;
-  try { st = JSON.parse(localStorage.getItem(SYNC_STATUS) || 'null'); } catch (e) { st = null; }
+  const st = lerStatusSync();
   const pendente = !!localStorage.getItem(SYNC_PENDENTE);
   if (st && !st.ok) { el.textContent = '⚠️ ' + st.erro; el.style.color = 'var(--vermelho)'; return; }
   if (pendente) { el.textContent = '⏳ Tem alteração esperando pra subir pra nuvem...'; el.style.color = 'var(--laranja)'; return; }
@@ -7639,7 +8003,7 @@ function versaoDaNuvem(dados) {
 // Quantos registros tem um pacote de dados (para as perguntas ficarem claras)
 function resumoDump(d) {
   const n = (k) => (Array.isArray(d && d[k]) ? d[k].length : 0);
-  return `${n(CHAVES.vendas)} vendas, ${n(CHAVES.clientes)} clientes, ${n(CHAVES.produtos)} produtos`;
+  return `${n(CHAVES.vendas)} vendas, ${n(CHAVES.clientes)} clientes, ${n(CHAVES.produtos)} produtos${n(CHAVES.encomendas) ? `, ${n(CHAVES.encomendas)} encomenda(s) para entregar` : ''}`;
 }
 function salvarDumpEmArquivo(dump, sufixo) {
   const blob = new Blob([JSON.stringify({ ...dump, _exportadoEm: new Date().toISOString() }, null, 2)], { type: 'application/json' });
@@ -7725,6 +8089,7 @@ function reexibirTelaAtual() {
   if (nome === 'inicio') {
     if (document.getElementById('painelInicioDashboard').style.display !== 'none') renderDashboard();
     atualizarBadgeContas();
+    atualizarBadgesEncomendas();
   } else {
     irParaAba(nome);
   }
@@ -7906,11 +8271,19 @@ async function fotoDoCatalogo(foto, tamanho) {
   }
   return feitas[lado];
 }
+// WhatsApp que recebe os pedidos: o do responsável; sem ele, o "Telefone para contato" dos documentos
+function telefoneDoCatalogo() { return soDigitos(carregarResponsavel().telefone) || soDigitos(dadosDocumentos().telefone); }
+// Sem telefone o catálogo sai sem o botão de pedir. true = a pessoa foi colocar o telefone antes de compartilhar
+function foiColocarTelefone() {
+  if (telefoneDoCatalogo() || !confirm('Falta o seu telefone: os clientes veem os produtos, mas não aparece o botão de pedir.\n\nColocar o telefone agora?')) return false;
+  abrirResponsavel();
+  return true;
+}
 function enviarCatalogo() {
   const vez = ++vezCatalogo;
   envioCatalogo = (async () => {
     const produtos = carregar(CHAVES.produtos);
-    const telefone = carregarResponsavel().telefone || '';
+    const telefone = telefoneDoCatalogo();
     // Quanto cabe de produtos: tira o banner (ou a folga para colocar um) e os outros campos
     const cabe = CATALOGO_MAX_BYTES - Math.max(180000, (localStorage.getItem('hg_banner_local') || '').length) - 20000;
     for (let i = 0; i < CATALOGO_FOTOS.length; i++) {
@@ -7972,13 +8345,17 @@ function atualizarStatusCatalogoUi() {
   const el = document.getElementById('catalogoStatus');
   const st = statusCatalogo();
   let texto = '', cor = '';
-  if (st && !st.ok) { texto = '⚠️ O catálogo está desatualizado. ' + st.erro; cor = 'var(--vermelho)'; }
+  const semTelefone = !!st && !telefoneDoCatalogo();
+  if (semTelefone) { texto = '⚠️ Os clientes não conseguem pedir pelo catálogo: falta o seu telefone. Toque aqui para colocar.'; cor = 'var(--vermelho)'; }
+  else if (st && !st.ok) { texto = '⚠️ O catálogo está desatualizado. ' + st.erro; cor = 'var(--vermelho)'; }
   else if (localStorage.getItem(CATALOGO_PENDENTE)) { texto = '⏳ A última mudança ainda não chegou no catálogo.'; cor = 'var(--laranja)'; }
   else if (st) { texto = '✅ Catálogo atualizado em ' + new Date(st.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); cor = '#16a34a'; }
   if (!logadoNaNuvem()) texto = '';
   el.textContent = texto;
   el.style.color = cor;
   el.classList.toggle('hidden', !texto);
+  el.style.cursor = semTelefone ? 'pointer' : '';
+  el.onclick = semTelefone ? abrirResponsavel : null;
 }
 // Abriu o app ou voltou a internet: manda a mudança que ficou para trás.
 // (Quem acabou de receber esta versão ainda não tem o status: confere uma vez.)
@@ -7998,6 +8375,7 @@ document.getElementById('btnCompartilharCatalogo').addEventListener('click', asy
     mostrarToast('Nenhum produto cadastrado para o catálogo.');
     return;
   }
+  if (foiColocarTelefone()) return;
   if (!catalogoEmDia()) {
     const botao = document.getElementById('btnCompartilharCatalogo');
     let r;
@@ -8154,6 +8532,7 @@ document.getElementById('btnImagemCatalogo').addEventListener('click', async () 
     mostrarToast('Entre com sua conta Google (menu Backup) para gerar o catálogo.');
     return;
   }
+  if (foiColocarTelefone()) return;
   const tituloSalvo = localStorage.getItem(IMG_CATALOGO_TITULO_KEY);
   const fraseSalva = localStorage.getItem(IMG_CATALOGO_FRASE_KEY);
   document.getElementById('imgCatalogoTitulo').value = tituloSalvo !== null ? tituloSalvo : IMG_CATALOGO_TITULO_PADRAO;
@@ -9037,7 +9416,8 @@ function iniciarEscutaPedidos(uid) {
     const idsAntes = new Set(pedidosCatalogoCache.map((p) => p.id));
     pedidosCatalogoCache = snap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
-      .filter((p) => p.status !== 'pendente'); // pagamento online ainda não aprovado
+      .filter((p) => p.status !== 'pendente') // pagamento online ainda não aprovado
+      .map((p) => ({ ...p, itens: (Array.isArray(p.itens) ? p.itens : []).filter((i) => i && typeof i === 'object') })); // item estragado não esconde os outros pedidos
     if (pedidosJaCarregados) {
       const chegaram = pedidosCatalogoCache.filter((p) => !idsAntes.has(p.id) && !registroProcessado(p.id));
       if (chegaram.length > 0) {
@@ -9060,15 +9440,16 @@ function renderPedidosCatalogo() {
     lista.innerHTML = `<p class="vazio">${filtroPedidos === 'novos' ? 'Nenhum pedido novo. 🎉' : 'Nenhum pedido recebido pelo catálogo ainda.'}</p>`;
     return;
   }
+  const encomendas = carregar(CHAVES.encomendas), produtos = carregar(CHAVES.produtos);
   lista.innerHTML = pedidos.map((p) => {
-    const reg = registroProcessado(p.id);
+    const reg = registroProcessado(p.id), encomenda = reg && encomendas.find((e) => e.pedidoId === p.id);
     const quando = new Date(dataPedidoMs(p)).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const itens = (p.itens || []).map((i) => `• ${escapeHTML(String(i.quantidade))}x ${escapeHTML(i.nome || '')}`).join('<br>');
     const endereco = p.endereco
       ? escapeHTML(p.endereco).replace(/(https:\/\/www\.google\.com\/maps\?q=[-0-9.,]+)/g, '<a href="$1" target="_blank" rel="noopener">abrir no mapa</a>')
       : '';
     const acoes = reg
-      ? `<span class="selo-status">${reg.acao === 'venda' ? '✔ Venda registrada' : '🗂 Arquivado'}</span>
+      ? `<span class="selo-status">${encomenda ? `📦 Encomenda para ${textoDia(encomenda.entrega)}` : (reg.acao === 'venda' ? '✔ Venda registrada' : '🗂 Arquivado')}</span>
          ${reg.acao === 'arquivado' ? `<div class="acoes-pedido"><button class="fantasma" data-reabrir="${escapeHTML(p.id)}">↩ Voltar para novos</button></div>` : ''}`
       : `<div class="acoes-pedido">
            <button class="primario" data-registrar="${escapeHTML(p.id)}" style="flex-basis:100%">✅ Registrar venda</button>
@@ -9079,6 +9460,7 @@ function renderPedidosCatalogo() {
       <div class="topo"><strong>${formatarMoeda(p.total)}</strong><small style="margin:0">${quando}</small></div>
       <small>${p.clienteNome ? escapeHTML(p.clienteNome) + ' · ' : ''}${formatarTelefone(p.clienteTelefone)} · ${rotuloOrigemPedido(p.origem)}</small>
       <div class="itens">${itens || '<em>sem itens</em>'}</div>
+      ${!reg && diferencasDePreco(p, produtos).length ? '<small class="aviso-atraso">⚠️ O preço deste pedido é diferente do seu cadastro</small>' : ''}
       ${endereco ? `<small>📍 ${endereco.replace(/\n/g, '<br>')}</small>` : ''}
       ${acoes}
     </div>`;
@@ -9123,15 +9505,31 @@ document.querySelectorAll('[data-filtro-pedidos]').forEach((b) => b.addEventList
   renderPedidosCatalogo();
 }));
 
-// Itens do pedido do catálogo no formato de venda (preço do pedido; se faltar, o preço atual do produto).
-function itensDoPedidoParaVenda(p, produtos) {
+// Itens do pedido do catálogo no formato de venda (preço do pedido; se faltar, ou se pedir, o do cadastro).
+function itensDoPedidoParaVenda(p, produtos, precoDoCadastro) {
   return (p.itens || []).map((i) => {
     const prod = produtos.find((x) => x.id === i.produtoId);
-    const preco = Number(i.precoUnitario) > 0 ? Number(i.precoUnitario) : precoVigente(prod);
+    const preco = Number(i.precoUnitario) > 0 && !(precoDoCadastro && prod) ? Number(i.precoUnitario) : precoVigente(prod);
     return { produtoId: i.produtoId, nome: i.nome || (prod ? prod.nome : 'Produto'), precoUnitario: preco, quantidade: Number(i.quantidade) || 0 };
   }).filter((i) => i.quantidade > 0);
 }
+// Preço do pedido que não é o do cadastro: o preço mudou depois do pedido, ou alguém mexeu nele
+function diferencasDePreco(p, produtos) {
+  const avisos = [];
+  (p.itens || []).forEach((i) => {
+    const prod = produtos.find((x) => x.id === i.produtoId), preco = Number(i.precoUnitario);
+    if (prod && preco > 0 && Math.abs(preco - precoVigente(prod)) > 0.009) avisos.push(`Preço de ${prod.nome}: no pedido ${formatarMoeda(preco)}, no seu cadastro ${formatarMoeda(precoVigente(prod))}.`);
+  });
+  return avisos;
+}
 let subtotalRegistrarPedido = 0;
+function somarItensRegistrarPedido() {
+  const p = pedidosCatalogoCache.find((x) => x.id === document.getElementById('registrarPedidoId').value);
+  if (!p) return;
+  subtotalRegistrarPedido = itensDoPedidoParaVenda(p, carregar(CHAVES.produtos), document.getElementById('registrarPedidoPrecoCadastro').checked).reduce((s, i) => s + i.quantidade * i.precoUnitario, 0);
+  atualizarTotalRegistrarPedido();
+}
+document.getElementById('registrarPedidoPrecoCadastro').addEventListener('change', somarItensRegistrarPedido);
 function atualizarTotalRegistrarPedido() {
   const contas = contasDaVenda(subtotalRegistrarPedido, 'registrarPedidoDesconto', 'registrarPedidoDescontoTipo');
   document.getElementById('registrarPedidoDescontoResumo').innerHTML = htmlResumoDesconto(contas);
@@ -9149,7 +9547,10 @@ function abrirRegistrarPedido(pedidoId) {
     <div class="item" style="background:var(--bg)"><div class="info"><strong>${formatarMoeda(p.total)}</strong>
     <small>${(p.itens || []).map((i) => `${escapeHTML(String(i.quantidade))}x ${escapeHTML(i.nome || '')}`).join(', ')}</small></div></div>`;
 
-  const avisos = [];
+  const precos = diferencasDePreco(p, produtos);
+  document.getElementById('registrarPedidoPrecoWrap').classList.toggle('hidden', !precos.length);
+  document.getElementById('registrarPedidoPrecoCadastro').checked = false;
+  const avisos = precos.map(escapeHTML);
   (p.itens || []).forEach((i) => {
     const prod = produtos.find((x) => x.id === i.produtoId);
     if (!prod) avisos.push(`"${escapeHTML(i.nome || '')}" não existe mais no estoque — a venda é registrada, mas sem dar baixa.`);
@@ -9177,11 +9578,21 @@ function abrirRegistrarPedido(pedidoId) {
   atualizarCampoNovoCliente();
 
   document.getElementById('registrarPedidoPagamento').value = p.origem === 'pix' ? 'PIX' : (p.origem === 'link' ? 'Cartão' : 'Dinheiro');
-  subtotalRegistrarPedido = itensDoPedidoParaVenda(p, produtos).reduce((s, i) => s + i.quantidade * i.precoUnitario, 0);
   limparCamposDesconto('registrarPedidoDesconto', 'registrarPedidoDescontoTipo');
-  atualizarTotalRegistrarPedido();
+  somarItensRegistrarPedido();
+  document.getElementById('registrarPedidoData').max = diaDaquiA(DIAS_MAX_ENCOMENDA);
+  document.getElementById('registrarPedidoData').value = hojeISO();
+  atualizarDiaRegistrarPedido();
   document.getElementById('modalRegistrarPedido').classList.remove('hidden');
 }
+function atualizarDiaRegistrarPedido() {
+  const dia = document.getElementById('registrarPedidoData').value || hojeISO(), encomenda = dia > hojeISO();
+  marcarAtalhosDia('registrarPedidoAtalhos', dia);
+  document.getElementById('registrarPedidoDestino').textContent = encomenda ? `📦 Encomenda para ${textoDia(dia)}. ${RESUMO_ENCOMENDA}`
+    : 'Ao confirmar, a venda entra em "Últimas vendas" e os itens saem do estoque.';
+  document.getElementById('btnConfirmarRegistrarPedido').textContent = encomenda ? 'Guardar encomenda' : 'Confirmar venda';
+}
+ligarAtalhosDia('registrarPedidoAtalhos', 'registrarPedidoData', atualizarDiaRegistrarPedido);
 function atualizarCampoNovoCliente() {
   document.getElementById('registrarPedidoNovoNomeWrap').classList.toggle('hidden', document.getElementById('registrarPedidoCliente').value !== '__novo__');
 }
@@ -9196,10 +9607,12 @@ document.getElementById('btnConfirmarRegistrarPedido').addEventListener('click',
 
   // Confere itens e desconto antes de cadastrar cliente novo, pra não sobrar cadastro se der erro.
   const produtos = carregar(CHAVES.produtos);
-  const itens = itensDoPedidoParaVenda(p, produtos);
+  const itens = itensDoPedidoParaVenda(p, produtos, document.getElementById('registrarPedidoPrecoCadastro').checked);
   if (itens.length === 0) { mostrarToast('Pedido sem itens válidos.'); return; }
   const contas = contasDaVenda(itens.reduce((s, i) => s + i.quantidade * i.precoUnitario, 0), 'registrarPedidoDesconto', 'registrarPedidoDescontoTipo');
   if (contas.erro) { mostrarToast(contas.erro); return; }
+  const dia = document.getElementById('registrarPedidoData').value || hojeISO();
+  if (dia > diaDaquiA(DIAS_MAX_ENCOMENDA)) { mostrarToast('Confira a data da entrega: ela está muito longe.'); return; }
 
   let clienteId = document.getElementById('registrarPedidoCliente').value;
   const formaPagamento = document.getElementById('registrarPedidoPagamento').value;
@@ -9218,24 +9631,15 @@ document.getElementById('btnConfirmarRegistrarPedido').addEventListener('click',
 
   const venda = {
     id: gerarId(),
-    data: new Date().toISOString(),
     clienteId: clienteId || '',
-    clienteNome: cliente ? cliente.nome : 'Venda avulsa',
+    clienteNome: cliente ? cliente.nome : (dia > hojeISO() && String(p.clienteNome || '').trim().slice(0, 60)) || 'Venda avulsa',
     itens,
     total: contas.total,
     formaPagamento,
     pedidoId,
     ...camposDescontoVenda(contas)
   };
-  const vendas = carregar(CHAVES.vendas);
-  vendas.push(venda);
-  salvar(CHAVES.vendas, vendas);
-
-  itens.forEach((i) => {
-    const prod = produtos.find((x) => x.id === i.produtoId);
-    if (prod) prod.estoqueAtual = arred(prod.estoqueAtual - i.quantidade);
-  });
-  salvar(CHAVES.produtos, produtos);
+  guardarVendaNova(venda, dia);
 
   const regs = carregar(CHAVES.pedidosProcessados);
   regs.push({ pedidoId, acao: 'venda', vendaId: venda.id, em: new Date().toISOString() });
@@ -9245,7 +9649,7 @@ document.getElementById('btnConfirmarRegistrarPedido').addEventListener('click',
   atualizarBadgesPedidos();
   renderPedidosCatalogo();
   renderVendasRecentes();
-  mostrarToast('Venda registrada e estoque atualizado.');
+  mostrarToast(dia > hojeISO() ? `📦 Encomenda guardada para ${textoDia(dia)}.` : 'Venda registrada e estoque atualizado.', 3000);
 });
 
 // ============================================================
@@ -9934,7 +10338,7 @@ function renderFixosDeHoje() {
   const box = document.getElementById('dashFixosBox');
   const hoje = hojeISO();
   const lista = fixosEsperando();
-  const quando = (f) => (diasDesde(f.dia) === 1 ? `ontem, ${NOME_DIA[diaDaSemana(f.dia)]} ` : `${NOME_DIA[diaDaSemana(f.dia)]}, `) + formatarDataBR(f.dia).slice(0, 5);
+  const quando = (f) => textoDia(f.dia);
   document.getElementById('dashFixosTitulo').textContent = lista.some((f) => f.dia < hoje) ? '📅 Pedidos fixos' : '📅 Pedidos fixos de hoje';
   box.classList.toggle('hidden', !lista.length);
   if (!lista.length) { document.getElementById('dashFixos').innerHTML = ''; return; }
@@ -9966,15 +10370,16 @@ function renderFixosDeHoje() {
 }
 
 // -------------------- O QUE SEPARAR DOS PEDIDOS NOVOS --------------------
-// Soma os itens dos pedidos do catálogo que ainda não viraram venda e compara com o estoque.
+// Soma os itens dos pedidos que ainda não viraram venda e compara com o estoque.
 let painelSepararAberto = false;
 function resumoSeparacao() {
-  // Pedidos novos do catálogo + pedidos fixos de hoje (ainda não vendidos)
+  // Pedidos novos do catálogo + encomendas até hoje + pedidos fixos de hoje (ainda não vendidos)
+  const encomendas = encomendasAte(hojeISO()).map((e) => ({ clienteNome: `${nomeDaEncomenda(e)} (encomenda)`, total: e.total, itens: e.itens || [] }));
   const fixos = fixosDeHoje().map((f) => ({
     clienteNome: `${f.cliente.nome} (fixo)`, total: f.total,
     itens: f.itens.map((i) => ({ produtoId: i.produtoId, nome: i.produto.nome, quantidade: i.quantidade }))
   }));
-  const pedidos = [...pedidosNovos()].sort((a, b) => dataPedidoMs(a) - dataPedidoMs(b)).concat(fixos);
+  const pedidos = [...pedidosNovos()].sort((a, b) => dataPedidoMs(a) - dataPedidoMs(b)).concat(encomendas, fixos);
   const produtoPorId = {};
   carregar(CHAVES.produtos).forEach((p) => { produtoPorId[p.id] = p; });
   const totais = {};
@@ -10122,14 +10527,14 @@ async function processarComandoVoz(texto) {
   const clientesComSaldo = carregar(CHAVES.clientes).map((c) => ({ ...c, saldo: saldoDevedor(c.id) })).filter((c) => c.saldo > 0.009);
   const totalFiado = clientesComSaldo.reduce((s, c) => s + c.saldo, 0);
 
-  const systemPrompt = `Você interpreta comandos de voz em português para um app de controle de horta. Data de hoje: ${hoje}.
+  const systemPrompt = `Você interpreta comandos de voz em português para um app de controle de horta. Data de hoje: ${hoje} (${NOME_DIA[diaDaSemana(hoje)]}).
 Produtos cadastrados: ${produtos.join(', ') || 'nenhum'}.
 Clientes cadastrados: ${clientes.join(', ') || 'nenhum'}.
 Contexto para perguntas: vendas hoje = R$${vendasHoje.toFixed(2)}, fiado em aberto = R$${totalFiado.toFixed(2)}, serviços extras a receber = R$${totalFiadoServicos().toFixed(2)}.
 
 Responda APENAS com um JSON válido, sem texto antes ou depois, no formato:
 {"acoes":[
-  {"tipo":"venda","produtoNome":"...","quantidade":1,"clienteNome":"...","formaPagamento":"Dinheiro"},
+  {"tipo":"venda","produtoNome":"...","quantidade":1,"clienteNome":"...","formaPagamento":"Dinheiro","entrega":"AAAA-MM-DD"},
   {"tipo":"gasto","descricao":"...","valor":0,"categoria":"Outros"},
   {"tipo":"tarefa","titulo":"...","dataPrevista":"AAAA-MM-DD"},
   {"tipo":"financeiro","subtipo":"devo","nome":"...","valor":0},
@@ -10143,7 +10548,7 @@ Responda APENAS com um JSON válido, sem texto antes ou depois, no formato:
   {"tipo":"resposta","texto":"..."}
 ]}
 Use "tipo":"resposta" para perguntas ou quando não entender o comando. Campos opcionais podem ser omitidos.
-- "venda": registra uma venda. formaPagamento pode ser Dinheiro, PIX, Cartão ou Fiado.
+- "venda": registra uma venda ou uma encomenda. formaPagamento pode ser Dinheiro, PIX, Cartão ou Fiado. Só coloque "entrega" quando falarem que é para um dia que ainda vem ("para amanhã", "para segunda"); venda de hoje vai sem esse campo.
 - "gasto": gasto da HORTA (sementes, adubo, solução nutritiva, substrato, embalagens, energia/água da horta...). categoria: Sementes/Mudas, Nutrientes/Solução, Substrato, Energia/Água, Embalagens, Equipamentos ou Outros.
 - "gasto_pessoal": gasto pessoal ou da casa (mercado, gasolina, remédio, roupa, lazer...). categoria: Alimentação, Transporte, Saúde, Educação, Lazer, Casa, Vestuário ou Outros.
 - "tarefa": cria uma tarefa nova a fazer.
@@ -10236,7 +10641,7 @@ function formaPagamentoFalada(texto) { return FORMAS_PAGAMENTO_FALADAS[normaliza
 // ---- Venda falada: mostra o que entendeu (ou pergunta qual produto) e só registra depois do toque ----
 function textoVendaFalada(v) {
   const novo = v.clienteNome && !v.clienteId ? ' (cliente novo)' : '';
-  return `${v.clienteNome ? v.clienteNome + novo : 'Venda avulsa'} · ${v.formaPagamento}`;
+  return `${v.clienteNome ? v.clienteNome + novo : 'Venda avulsa'} · ${v.formaPagamento}${v.entrega ? ` · 📦 encomenda para ${textoDia(v.entrega)}` : ''}`;
 }
 function htmlVendaFalada(v, k) {
   const total = (p) => formatarMoeda(arred(precoVigente(p) * v.quantidade, 2));
@@ -10290,17 +10695,13 @@ function registrarVendaFalada(v, produtoId) {
   }
   const preco = precoVigente(produto);
   const venda = {
-    id: gerarId(), data: new Date().toISOString(), clienteId: cliente ? cliente.id : '',
+    id: gerarId(), clienteId: cliente ? cliente.id : '',
     clienteNome: cliente ? cliente.nome : 'Venda avulsa',
     itens: [{ produtoId: produto.id, nome: produto.nome, precoUnitario: preco, quantidade: v.quantidade }],
     total: arred(preco * v.quantidade, 2), formaPagamento: v.formaPagamento
   };
-  const vendas = carregar(CHAVES.vendas);
-  vendas.push(venda);
-  salvar(CHAVES.vendas, vendas);
-  produto.estoqueAtual = arred(produto.estoqueAtual - v.quantidade);
-  salvar(CHAVES.produtos, produtos);
-  return `✅ Venda registrada: ${formatarQtd(v.quantidade)}x ${produto.nome} — ${formatarMoeda(venda.total)} · ${venda.clienteNome} · ${venda.formaPagamento}`;
+  guardarVendaNova(venda, v.entrega || hojeISO());
+  return `${v.entrega ? `📦 Encomenda guardada para ${textoDia(v.entrega)}` : '✅ Venda registrada'}: ${formatarQtd(v.quantidade)}x ${produto.nome} — ${formatarMoeda(venda.total)} · ${venda.clienteNome} · ${venda.formaPagamento}`;
 }
 
 function aplicarAcoesVoz(acoes, falado = '') {
@@ -10316,6 +10717,9 @@ function aplicarAcoesVoz(acoes, falado = '') {
         if (!produtos.length) { linhas.push(`❌ Produto "${nomeProduto}" não encontrado.`); return; }
         const quantidade = arred(acao.quantidade) > 0 ? arred(acao.quantidade) : 1;
         const formaPagamento = formaPagamentoFalada(acao.formaPagamento);
+        // Dia da entrega: só vale um dia que existe, depois de hoje e dentro de um ano
+        const dia = String(acao.entrega || ''), diaCerto = /^\d{4}-\d{2}-\d{2}$/.test(dia) && dataLocalISO(dia + 'T12:00:00') === dia;
+        const entrega = diaCerto && dia > hojeISO() && dia <= diaDaquiA(DIAS_MAX_ENCOMENDA) ? dia : '';
         let clienteId = '', clienteNome = String(acao.clienteNome || '').trim();
         if (clienteNome) {
           const achado = acharClientePorNome(clienteNome);
@@ -10323,7 +10727,7 @@ function aplicarAcoesVoz(acoes, falado = '') {
           if (achado.cliente) { clienteId = achado.cliente.id; clienteNome = achado.cliente.nome; }
         }
         if (formaPagamento === 'Fiado' && !clienteNome) { linhas.push('❌ Venda fiado precisa do nome do cliente. Fale para quem foi.'); return; }
-        vendasFaladas.push({ falado: nomeProduto, produtos, quantidade, formaPagamento, clienteId, clienteNome });
+        vendasFaladas.push({ falado: nomeProduto, produtos, quantidade, formaPagamento, clienteId, clienteNome, entrega });
 
       } else if (acao.tipo === 'gasto') {
         const valor = Number(acao.valor) || 0;
@@ -10441,7 +10845,8 @@ retomarVendaComecada();
 inicioDosFixos(); // antes do painel: marca o dia em que o app começou a cobrar os pedidos fixos sem resposta
 renderDashboard();
 atualizarBadgeContas();
-verificarBackupAutomatico();
+// Quem usa a nuvem: espera ela conferir e receber o que faltava antes de decidir se precisa do arquivo
+if (localStorage.getItem(SYNC_STATUS)) setTimeout(verificarBackupAutomatico, 30000); else verificarBackupAutomatico();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

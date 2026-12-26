@@ -2,7 +2,7 @@
    Guarda o próprio app no celular (é um único arquivo HTML, sem backend)
    para abrir mesmo sem internet ou com sinal fraco. */
 
-const CACHE = 'horta-v48';
+const CACHE = 'horta-v49';
 const PAGINA = './index.html';
 const ARQUIVOS = [PAGINA, './manifest.json', './icons/icon-v2-192.png', './fundo-inicio.jpg'];
 const ESPERA_MS = 3000; // sinal fraco: se a versão nova não chegar nesse tempo, abre a que está guardada
