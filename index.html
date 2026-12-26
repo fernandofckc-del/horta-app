@@ -398,6 +398,11 @@
   .fixo-item input { width: 84px; padding: 8px; text-align: center; }
   .acoes-fixo { display: flex; gap: 6px; flex-shrink: 0; }
   .acoes-fixo button { width: auto; padding: 7px 10px; font-size: 0.8rem; }
+  .titulo-com-botao { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .titulo-com-botao h2.titulo { margin: 0; flex: 1; }
+  .item input.qtd-item { width: 72px; padding: 6px; text-align: center; font-size: 0.86rem; margin: 4px 4px 0 0; }
+  .opcoes-voz { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .opcoes-voz button { width: 100%; }
   .tiles-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .tiles-3 .card { padding: 10px; box-shadow: none; background: var(--bg); }
   .tiles-3 .card .valor { font-size: 1rem; }
@@ -406,7 +411,7 @@
 <body class="tela-inicio-ativa">
 
 <header>
-  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.20.0</span></h1>
+  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.21.0</span></h1>
   <div style="display:flex;gap:8px">
     <button id="btnComandoVoz">🎤</button>
     <button id="btnTema">🌙</button>
@@ -468,7 +473,7 @@
     <button type="button" class="fantasma" id="btnVoltarMenuInicio" style="width:auto;margin-bottom:14px">← Voltar ao menu</button>
     <div class="lista hidden" id="dashAvisos" style="margin-bottom:14px"></div>
     <div id="dashFixosBox" class="hidden" style="margin-bottom:14px">
-      <h2 class="titulo" style="margin-top:0">📅 Pedidos fixos de hoje</h2>
+      <h2 class="titulo" style="margin-top:0" id="dashFixosTitulo">📅 Pedidos fixos de hoje</h2>
       <div class="lista" id="dashFixos"></div>
     </div>
 
@@ -539,7 +544,11 @@
 <main id="tab-vendas">
   <button type="button" class="fantasma btn-voltar-inicio" onclick="irParaAba('inicio')" style="width:auto;margin-bottom:12px">← Início</button>
   <button type="button" class="fantasma" id="btnPedidosCatalogo" style="width:100%;margin-bottom:14px">📥 Pedidos do catálogo<span class="badge-novos hidden" id="badgePedidosVendas">0</span></button>
-  <h2 class="titulo" style="margin-top:0">Nova venda</h2>
+  <div class="titulo-com-botao">
+    <h2 class="titulo" id="vendaTitulo">Nova venda</h2>
+    <button type="button" class="fantasma btn-mini hidden" id="btnLimparVenda">Limpar</button>
+  </div>
+  <p id="vendaAviso" class="dica-box hidden"></p>
 
   <label>Cliente
     <select id="vendaCliente">
@@ -618,8 +627,19 @@
 <!-- ===================== PLANTIO ===================== -->
 <main id="tab-plantio">
   <button type="button" class="fantasma btn-voltar-inicio" onclick="irParaAba('inicio')" style="width:auto;margin-bottom:12px">← Início</button>
-  <button type="button" class="fantasma" id="btnMapaHorta" style="width:100%;margin-bottom:14px">🗺️ Mapa da Horta</button>
-  <h2 class="titulo" style="margin-top:0">Desempenho de vendas por cultura</h2>
+  <button type="button" class="fantasma" id="btnMapaHorta" style="width:100%;margin-bottom:10px">🗺️ Mapa da Horta</button>
+  <button class="primario" id="btnNovoPlantio" style="width:100%;margin-bottom:12px">+ Novo plantio</button>
+  <div class="toolbar toolbar-secondary" id="plantioFiltros" style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    <button type="button" class="fantasma active" data-filtro="todos">Todos</button>
+    <button type="button" class="fantasma" data-filtro="andamento">Em andamento</button>
+    <button type="button" class="fantasma" data-filtro="pronto">Prontos p/ colher</button>
+    <button type="button" class="fantasma" data-filtro="colhido">Colhidos</button>
+    <button type="button" class="fantasma" data-filtro="perdido">Perdidos</button>
+  </div>
+  <div class="lista" id="listaPlantios"></div>
+  <button type="button" class="fantasma hidden" id="btnMaisPlantios" style="width:100%;margin-top:10px">Mostrar mais</button>
+
+  <h2 class="titulo">Desempenho de vendas por cultura</h2>
   <div class="toolbar" id="desempenhoFiltros" style="gap:8px;margin-bottom:8px">
     <button type="button" class="fantasma active" data-periodo="30">30 dias</button>
     <button type="button" class="fantasma" data-periodo="90">90 dias</button>
@@ -636,16 +656,6 @@
   <h2 class="titulo">Previsão de colheita x vendas</h2>
   <p style="font-size:0.78rem;color:var(--texto-suave);margin-top:-6px">Compara o que está a caminho de colher com a média de vendas recente de cada cultura.</p>
   <div class="lista" id="listaPrevisaoColheita" style="margin-bottom:20px"></div>
-
-  <div class="toolbar toolbar-secondary" id="plantioFiltros" style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
-    <button type="button" class="fantasma active" data-filtro="todos">Todos</button>
-    <button type="button" class="fantasma" data-filtro="andamento">Em andamento</button>
-    <button type="button" class="fantasma" data-filtro="pronto">Prontos p/ colher</button>
-    <button type="button" class="fantasma" data-filtro="colhido">Colhidos</button>
-    <button type="button" class="fantasma" data-filtro="perdido">Perdidos</button>
-  </div>
-  <button class="primario" id="btnNovoPlantio" style="width:100%;margin-bottom:12px">+ Novo plantio</button>
-  <div class="lista" id="listaPlantios"></div>
 </main>
 
 <!-- ===================== TAREFAS (delegar atividades) ===================== -->
@@ -832,7 +842,7 @@
     <p id="projecaoExplicacao" class="dica-box" style="margin-bottom:18px"></p>
 
     <div class="grid-cards">
-      <div class="card"><span class="label">Renda do mês (salário + horta + serviços)</span><span class="valor" id="rendaDashRenda">R$ 0,00</span></div>
+      <div class="card"><span class="label" id="rendaDashRendaRotulo">Renda do mês (salário + horta + serviços)</span><span class="valor" id="rendaDashRenda">R$ 0,00</span></div>
       <div class="card alerta"><span class="label">Contas fixas do mês</span><span class="valor" id="rendaDashContas">R$ 0,00</span></div>
       <div class="card"><span class="label">Guardado no cofrinho</span><span class="valor" id="rendaDashCofrinho">R$ 0,00</span></div>
       <div class="card"><span class="label">Sobra disponível (sem dívidas)</span><span class="valor" id="rendaDashSobra">R$ 0,00</span></div>
@@ -2070,7 +2080,8 @@
       <button class="fantasma" id="btnComprovantePdf" style="flex:1">📄 Em PDF</button>
       <button class="fantasma" id="btnComprovanteImagem" style="flex:1">🖼️ Em imagem</button>
     </div>
-    <p style="font-size:0.78rem;color:var(--texto-suave)">Cancelar devolve os itens ao estoque e remove o valor do fiado do cliente (se houver).</p>
+    <button class="fantasma" id="btnCorrigirVenda" style="width:100%;margin-top:8px">✏️ Corrigir esta venda</button>
+    <p style="font-size:0.78rem;color:var(--texto-suave)">Corrigir: trocar produto, quantidade, cliente, pagamento ou data. Cancelar devolve os itens ao estoque e remove o valor do fiado do cliente (se houver).</p>
     <div class="acoes">
       <button class="fantasma" id="btnFecharVendaDetalhe">Fechar</button>
       <button class="perigo" id="btnCancelarVendaRegistrada">Cancelar esta venda</button>
@@ -2166,7 +2177,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    ============================================================ */
 
 // -------------------- ARMAZENAMENTO --------------------
-const APP_VERSION = '3.20.0';
+const APP_VERSION = '3.21.0';
 const CHAVES = { produtos: 'hg_produtos', clientes: 'hg_clientes', vendas: 'hg_vendas', pagamentos: 'hg_pagamentos', insumos: 'hg_insumos', plantios: 'hg_plantios', tarefas: 'hg_tarefas', financeiros: 'hg_financeiros', pagamentosFinanceiros: 'hg_pagamentos_financeiros', contasFixas: 'hg_contas_fixas', contasFixasPagas: 'hg_contas_fixas_pagas', cofrinhoMov: 'hg_cofrinho_mov', gastosPessoais: 'hg_gastos_pessoais', mapaBancadas: 'hg_mapa_bancadas', pedidosProcessados: 'hg_pedidos_processados', servicos: 'hg_servicos', materiaisServicos: 'hg_materiais_servicos', pagamentosServicos: 'hg_pagamentos_servicos', medicoesSolucao: 'hg_medicoes_solucao', trocasSolucao: 'hg_trocas_solucao' };
 const CATEGORIAS_GASTO_PESSOAL = ['Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Casa', 'Vestuário', 'Outros'];
 const CATEGORIAS_INSUMO = ['Sementes/Mudas', 'Nutrientes/Solução', 'Substrato', 'Energia/Água', 'Embalagens', 'Equipamentos', 'Outros'];
@@ -2183,6 +2194,11 @@ function carregarResponsavel() { return JSON.parse(localStorage.getItem(CHAVE_RE
 function salvarResponsavel(obj) { gravarTexto(CHAVE_RESPONSAVEL, JSON.stringify(obj)); if (typeof marcarAlteracaoLocal === 'function') marcarAlteracaoLocal(); if (typeof agendarAtualizacaoCatalogo === 'function') agendarAtualizacaoCatalogo(); }
 
 function carregar(chave) { return JSON.parse(localStorage.getItem(chave) || '[]'); }
+// Clientes e produtos em ordem alfabética, nas listas e nas caixas de escolha
+const ordemDeNomes = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+function porNome(a, b) { return ordemDeNomes.compare(String(a.nome || '').trim(), String(b.nome || '').trim()); }
+// Busca sem ligar para acento nem maiúscula: "jose" acha "José"
+function contemBusca(texto, busca) { return normalizarCultura(texto).includes(normalizarCultura(busca)); }
 function salvar(chave, dados) { gravarTexto(chave, JSON.stringify(dados)); }
 
 // Uma ação grava várias listas (a venda grava as vendas e depois o estoque). Se a memória do app
@@ -2286,6 +2302,7 @@ function mostrarToast(msg, duracao = 2400) {
 
 // -------------------- NAVEGAÇÃO ENTRE ABAS --------------------
 function irParaAba(nome) {
+  const trocouDeTela = !document.getElementById('tab-' + nome).classList.contains('active');
   document.querySelectorAll('main').forEach((m) => m.classList.remove('active'));
   document.getElementById('tab-' + nome).classList.add('active');
   document.querySelectorAll('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === nome));
@@ -2304,6 +2321,7 @@ function irParaAba(nome) {
     const subabaDividasAtiva = document.getElementById('painelFinancasDividas').style.display !== 'none';
     if (subabaDividasAtiva) renderFinancas(); else renderFinancasRenda();
   }
+  if (trocouDeTela) window.scrollTo(0, 0);
 }
 document.querySelectorAll('.bottom-nav button').forEach((b) => b.addEventListener('click', () => irParaAba(b.dataset.tab)));
 
@@ -2328,6 +2346,69 @@ document.querySelectorAll('#painelInicioMenu .icone-item').forEach((b) => {
   });
 });
 document.getElementById('btnVoltarMenuInicio').addEventListener('click', mostrarMenuInicio);
+
+// -------------------- BOTÃO VOLTAR DO CELULAR --------------------
+// Fecha a janela que está por cima; sem janela, volta para a tela de ícones; só dali sai do app.
+// Para isso, cada nível aberto (uma tela, uma janela, outra janela por cima) vale um passo no
+// histórico do navegador. Passo 0 = tela de ícones, sem nada aberto.
+const janelasDoApp = [...document.querySelectorAll('.modal-overlay')];
+function janelasAbertas() { return janelasDoApp.filter((j) => !j.classList.contains('hidden')); }
+function nivelAberto() {
+  const nosIcones = document.getElementById('tab-inicio').classList.contains('active')
+    && document.getElementById('painelInicioMenu').style.display !== 'none';
+  return (nosIcones ? 0 : 1) + janelasAbertas().length;
+}
+// Usa o botão da própria janela, que também para o microfone, a contagem de pedidos etc.
+function fecharJanela(janela) {
+  const nome = janela.id.replace('modal', '');
+  const botao = document.getElementById('btnFechar' + nome) || document.getElementById('btnCancelar' + nome);
+  if (botao) botao.click(); else janela.classList.add('hidden');
+}
+function voltarUmNivel() {
+  const abertas = janelasAbertas();
+  if (abertas.length) fecharJanela(abertas[abertas.length - 1]); // a última é a que aparece por cima
+  else irParaAba('inicio');
+}
+
+const passoDoHistorico = () => (history.state && Number.isInteger(history.state.passo) ? history.state.passo : null);
+let passoAtual = passoDoHistorico() || 0;
+let passoPedido = null; // o app pediu para voltar até este passo e o navegador ainda não terminou
+let esperaDoPasso = 0;
+// Deixa o histórico com tantos passos quantos níveis estão abertos
+function acertarPasso() {
+  if (passoPedido !== null) return;
+  const nivel = nivelAberto();
+  while (passoAtual < nivel) history.pushState({ passo: ++passoAtual }, '');
+  if (passoAtual === nivel) return;
+  passoPedido = nivel;
+  history.go(nivel - passoAtual);
+  esperaDoPasso = setTimeout(() => { // o navegador não respondeu: conta a partir de onde está
+    passoPedido = null;
+    passoAtual = nivelAberto();
+    history.replaceState({ passo: passoAtual }, '');
+  }, 1500);
+}
+// Página nova no histórico que não foi o app que criou: tocou no aviso do celular (index.html#pedidos)
+function contarPassoDeFora() {
+  if (passoDoHistorico() !== null) return false;
+  history.replaceState({ passo: ++passoAtual }, '');
+  return true;
+}
+window.addEventListener('popstate', () => {
+  if (contarPassoDeFora()) return;
+  const pedido = passoPedido;
+  clearTimeout(esperaDoPasso);
+  passoPedido = null;
+  passoAtual = passoDoHistorico();
+  if (passoAtual < nivelAberto() && (pedido === null || passoAtual < pedido)) voltarUmNivel();
+  acertarPasso();
+});
+history.scrollRestoration = 'manual';
+history.replaceState({ passo: passoAtual }, '');
+const vigiaDeNiveis = new MutationObserver(acertarPasso);
+[...janelasDoApp, ...document.querySelectorAll('main'), document.getElementById('painelInicioMenu')]
+  .forEach((el) => vigiaDeNiveis.observe(el, { attributes: true, attributeFilter: ['class', 'style'] }));
+acertarPasso(); // o app reabriu nos ícones: descarta os passos que tinham ficado abertos
 // Toque em "Prontos para colher": abre o Plantio já filtrado
 document.getElementById('cardProntosColher').addEventListener('click', () => {
   plantioFiltroAtivo = 'pronto';
@@ -2425,12 +2506,12 @@ function renderDashboard() {
 // PRODUTOS / ESTOQUE
 // ============================================================
 function renderProdutos() {
-  const termo = document.getElementById('buscaProduto').value.trim().toLowerCase();
-  const produtos = carregar(CHAVES.produtos).filter((p) => !termo || p.nome.toLowerCase().includes(termo));
+  const termo = document.getElementById('buscaProduto').value.trim();
+  const produtos = carregar(CHAVES.produtos).filter((p) => contemBusca(p.nome, termo)).sort(porNome);
   const lista = document.getElementById('listaProdutos');
 
   if (produtos.length === 0) {
-    lista.innerHTML = '<p class="vazio">Nenhum produto cadastrado ainda.</p>';
+    lista.innerHTML = `<p class="vazio">${termo ? 'Nenhum produto com esse nome.' : 'Nenhum produto cadastrado ainda.'}</p>`;
     return;
   }
   lista.innerHTML = produtos.map((p) => {
@@ -3046,12 +3127,12 @@ function cobrarClienteWhatsapp(clienteId) {
 }
 
 function renderClientes() {
-  const termo = document.getElementById('buscaCliente').value.trim().toLowerCase();
-  const clientes = carregar(CHAVES.clientes).filter((c) => !termo || c.nome.toLowerCase().includes(termo));
+  const termo = document.getElementById('buscaCliente').value.trim();
+  const clientes = carregar(CHAVES.clientes).filter((c) => contemBusca(c.nome, termo)).sort(porNome);
   const lista = document.getElementById('listaClientes');
 
   if (clientes.length === 0) {
-    lista.innerHTML = '<p class="vazio">Nenhum cliente cadastrado ainda.</p>';
+    lista.innerHTML = `<p class="vazio">${termo ? 'Nenhum cliente com esse nome.' : 'Nenhum cliente cadastrado ainda.'}</p>`;
     return;
   }
   lista.innerHTML = clientes.map((c) => {
@@ -3262,6 +3343,10 @@ document.getElementById('btnEnviarExtrato').addEventListener('click', () => {
 // VENDAS
 // ============================================================
 let itensVendaAtual = [];
+let diaVendaEscolhido = '';  // dia escolhido no campo de data ('' = hoje)
+let vendaCorrigindo = '';    // id da venda já registrada que está sendo corrigida
+let vendaGuardada = null;    // venda nova que estava começada quando a correção abriu: volta no fim dela
+let vendaRetomada = false;   // a venda da tela veio de antes de fechar o app
 
 // -------------------- DESCONTO NA VENDA --------------------
 // Em reais (ex: 2) ou em porcentagem (ex: 10%). A venda guarda o total já com desconto
@@ -3310,18 +3395,128 @@ function limparCamposDesconto(idValor, idTipo) {
   document.getElementById(idValor).placeholder = 'Ex: 2';
 }
 
-function preencherSelects() {
-  const clientes = carregar(CHAVES.clientes);
-  const selectCliente = document.getElementById('vendaCliente');
-  selectCliente.innerHTML = '<option value="">Sem cliente (venda avulsa)</option>' +
-    clientes.map((c) => `<option value="${c.id}">${escapeHTML(c.nome)}</option>`).join('');
+// Refaz as opções de uma caixa de escolha sem perder o que estava escolhido
+function trocarOpcoes(select, html, escolhido) {
+  select.innerHTML = html;
+  if ([...select.options].some((o) => o.value === escolhido)) select.value = escolhido;
+}
+function preencherSelects(clienteId = document.getElementById('vendaCliente').value) {
+  const clientes = carregar(CHAVES.clientes).sort(porNome);
+  // Corrigindo a venda de um cliente que foi excluído: o nome dele continua na venda
+  const corrigida = vendaCorrigindo ? carregar(CHAVES.vendas).find((v) => v.id === vendaCorrigindo) : null;
+  if (corrigida && corrigida.clienteId && !clientes.some((c) => c.id === corrigida.clienteId)) {
+    clientes.push({ id: corrigida.clienteId, nome: `${corrigida.clienteNome} (excluído)` });
+  }
+  trocarOpcoes(document.getElementById('vendaCliente'), '<option value="">Sem cliente (venda avulsa)</option>' +
+    clientes.map((c) => `<option value="${c.id}">${escapeHTML(c.nome)}</option>`).join(''), clienteId);
 
-  const produtos = carregar(CHAVES.produtos);
   const selectProduto = document.getElementById('vendaProdutoSelect');
-  selectProduto.innerHTML = produtos.map((p) => {
+  trocarOpcoes(selectProduto, carregar(CHAVES.produtos).sort(porNome).map((p) => {
     const emPromo = precoVigente(p) < p.preco;
     return `<option value="${p.id}">${escapeHTML(p.nome)} — ${formatarMoeda(precoVigente(p))}${emPromo ? ' (promoção)' : ''}</option>`;
-  }).join('');
+  }).join(''), selectProduto.value);
+}
+
+// -------------------- VENDA COMEÇADA --------------------
+// O que já foi colocado na venda fica guardado neste celular: trocar de tela ou fechar o app não apaga.
+const CHAVE_VENDA_COMECADA = 'hg_venda_comecada';
+function formVenda() {
+  return {
+    itens: itensVendaAtual,
+    clienteId: document.getElementById('vendaCliente').value,
+    forma: document.getElementById('vendaFormaPagamento').value,
+    dia: diaVendaEscolhido,
+    desconto: document.getElementById('vendaDesconto').value,
+    descontoTipo: document.getElementById('vendaDescontoTipo').value
+  };
+}
+function preencherFormVenda(f) {
+  itensVendaAtual = f.itens || [];
+  preencherSelects(f.clienteId || '');
+  const forma = document.getElementById('vendaFormaPagamento');
+  forma.value = f.forma || 'Dinheiro';
+  if (!forma.value) forma.value = formaPagamentoFalada(f.forma); // venda antiga feita por voz: "pix", "cartao"
+  limparCamposDesconto('vendaDesconto', 'vendaDescontoTipo');
+  if (f.desconto) {
+    document.getElementById('vendaDesconto').value = f.desconto;
+    document.getElementById('vendaDescontoTipo').value = f.descontoTipo || 'reais';
+  }
+  diaVendaEscolhido = f.dia || '';
+  prepararDataVenda();
+  renderItensVenda();
+}
+function guardarVendaComecada() {
+  try {
+    if (!itensVendaAtual.length && !vendaCorrigindo) localStorage.removeItem(CHAVE_VENDA_COMECADA);
+    else localStorage.setItem(CHAVE_VENDA_COMECADA, JSON.stringify({ ...formVenda(), corrigindo: vendaCorrigindo, guardada: vendaGuardada }));
+  } catch (e) { /* memória cheia: a venda continua na tela, só não volta se o app fechar */ }
+}
+function retomarVendaComecada() {
+  let f = null;
+  try { f = JSON.parse(localStorage.getItem(CHAVE_VENDA_COMECADA) || 'null'); } catch (e) { /* estragado: começa do zero */ }
+  if (f && f.corrigindo && !carregar(CHAVES.vendas).some((v) => v.id === f.corrigindo)) f = f.guardada; // a venda foi cancelada em outro aparelho
+  if (!f || !Array.isArray(f.itens) || (!f.itens.length && !f.corrigindo)) { localStorage.removeItem(CHAVE_VENDA_COMECADA); return; }
+  vendaCorrigindo = f.corrigindo || '';
+  vendaGuardada = f.guardada || null;
+  vendaRetomada = true;
+  preencherFormVenda(f);
+}
+function mostrarAvisoVenda() {
+  const venda = vendaCorrigindo ? carregar(CHAVES.vendas).find((v) => v.id === vendaCorrigindo) : null;
+  const aviso = document.getElementById('vendaAviso');
+  const btnLimpar = document.getElementById('btnLimparVenda');
+  document.getElementById('vendaTitulo').textContent = venda ? '✏️ Corrigir venda' : 'Nova venda';
+  document.getElementById('btnFinalizarVenda').textContent = venda ? 'Salvar correção' : 'Finalizar venda';
+  btnLimpar.textContent = venda ? 'Desistir' : 'Limpar';
+  btnLimpar.classList.toggle('hidden', !venda && !itensVendaAtual.length);
+  aviso.textContent = venda
+    ? `${venda.clienteId ? `Venda de ${venda.clienteNome}` : 'Venda avulsa'} · ${formatarDataHora(venda.data)} · ${formatarMoeda(venda.total)}. Mude o que estiver errado e toque em "Salvar correção".${vendaGuardada ? ' A venda que você tinha começado volta depois.' : ''}`
+    : 'Esta venda ficou começada. Continue de onde parou ou toque em "Limpar".';
+  aviso.classList.toggle('hidden', !venda && !(vendaRetomada && itensVendaAtual.length));
+}
+// Depois de salvar, limpar ou desistir: a venda que estava guardada volta; sem ela, a tela fica pronta para outra
+function terminarVenda() {
+  const volta = vendaGuardada || {};
+  vendaCorrigindo = '';
+  vendaRetomada = !!vendaGuardada;
+  vendaGuardada = null;
+  preencherFormVenda(volta);
+}
+document.getElementById('btnLimparVenda').addEventListener('click', () => {
+  if (!vendaCorrigindo && !confirm('Apagar os itens desta venda que você começou?')) return;
+  const corrigindo = !!vendaCorrigindo;
+  terminarVenda();
+  mostrarToast(corrigindo ? 'A venda continua como estava.' : 'Venda limpa.');
+});
+['vendaCliente', 'vendaFormaPagamento'].forEach((id) => document.getElementById(id).addEventListener('change', guardarVendaComecada));
+
+function corrigirVenda(id) {
+  const venda = carregar(CHAVES.vendas).find((v) => v.id === id);
+  if (!venda) return;
+  if (vendaCorrigindo && vendaCorrigindo !== id
+    && !confirm('Você ainda não salvou a correção de outra venda.\n\nDeixar aquela como estava e corrigir esta?')) return;
+  if (!vendaCorrigindo && itensVendaAtual.length) vendaGuardada = formVenda();
+  vendaCorrigindo = id;
+  vendaRetomada = false;
+  preencherFormVenda({
+    itens: (venda.itens || []).map((i) => ({ ...i })),
+    clienteId: venda.clienteId,
+    forma: venda.formaPagamento,
+    dia: diaDe(venda.data),
+    desconto: venda.descontoPercentual || venda.desconto || '',
+    descontoTipo: venda.descontoPercentual ? 'porcento' : 'reais'
+  });
+  janelasAbertas().forEach((j) => j.classList.add('hidden')); // o detalhe da venda e, se abriu por ela, a ficha do cliente
+  irParaAba('vendas');
+  window.scrollTo(0, 0);
+}
+document.getElementById('btnCorrigirVenda').addEventListener('click', () => corrigirVenda(document.getElementById('vendaDetalheId').value));
+
+// Estoque que dá para usar nesta venda: na correção, o que a venda antiga tinha tirado também conta
+function estoqueParaVenda(produto) {
+  const antiga = vendaCorrigindo ? carregar(CHAVES.vendas).find((v) => v.id === vendaCorrigindo) : null;
+  const jaTirado = ((antiga && antiga.itens) || []).filter((i) => i.produtoId === produto.id).reduce((s, i) => s + i.quantidade, 0);
+  return arred((Number(produto.estoqueAtual) || 0) + jaTirado);
 }
 
 document.getElementById('btnAdicionarItemVenda').addEventListener('click', () => {
@@ -3332,8 +3527,9 @@ document.getElementById('btnAdicionarItemVenda').addEventListener('click', () =>
 
   const existente = itensVendaAtual.find((i) => i.produtoId === produtoId);
   const quantidadeJaNoCarrinho = existente ? existente.quantidade : 0;
-  if (quantidadeJaNoCarrinho + qtd > produto.estoqueAtual) {
-    mostrarToast(`Atenção: estoque de "${produto.nome}" é só ${formatarQtd(produto.estoqueAtual)}. Adicionando mesmo assim.`);
+  const estoque = estoqueParaVenda(produto);
+  if (quantidadeJaNoCarrinho + qtd > estoque) {
+    mostrarToast(`Atenção: estoque de "${produto.nome}" é só ${formatarQtd(estoque)}. Adicionando mesmo assim.`);
   }
 
   if (existente) existente.quantidade = arred(existente.quantidade + qtd);
@@ -3349,7 +3545,7 @@ function renderItensVenda() {
   } else {
     lista.innerHTML = itensVendaAtual.map((item, idx) => `
       <div class="item">
-        <div class="info"><strong>${escapeHTML(item.nome)}</strong><small>${formatarQtd(item.quantidade)} x ${formatarMoeda(item.precoUnitario)}</small></div>
+        <div class="info"><strong>${escapeHTML(item.nome)}</strong><small><input type="number" class="qtd-item" data-qtd-idx="${idx}" value="${item.quantidade}" min="0.01" step="any" inputmode="decimal" aria-label="Quantidade de ${escapeHTML(item.nome)}">x ${formatarMoeda(item.precoUnitario)}</small></div>
         <span class="valor-direita">${formatarMoeda(item.quantidade * item.precoUnitario)}</span>
         <button class="perigo" style="padding:6px 10px" data-idx="${idx}">×</button>
       </div>
@@ -3357,28 +3553,52 @@ function renderItensVenda() {
     lista.querySelectorAll('button[data-idx]').forEach((btn) => {
       btn.addEventListener('click', () => { itensVendaAtual.splice(Number(btn.dataset.idx), 1); renderItensVenda(); });
     });
+    lista.querySelectorAll('.qtd-item').forEach((campo) => {
+      const item = itensVendaAtual[Number(campo.dataset.qtdIdx)];
+      campo.addEventListener('input', () => {
+        const qtd = arred(parseFloat(campo.value) || 0);
+        if (!(qtd > 0)) return;
+        item.quantidade = qtd;
+        campo.closest('.item').querySelector('.valor-direita').textContent = formatarMoeda(qtd * item.precoUnitario);
+        atualizarTotalVenda();
+      });
+      campo.addEventListener('change', () => {
+        campo.value = item.quantidade; // vazio ou zero: volta a última quantidade certa (para tirar o item, é o ×)
+        const produto = carregar(CHAVES.produtos).find((p) => p.id === item.produtoId);
+        if (produto && item.quantidade > estoqueParaVenda(produto)) mostrarToast(`Atenção: estoque de "${produto.nome}" é só ${formatarQtd(estoqueParaVenda(produto))}.`);
+      });
+    });
   }
+  mostrarAvisoVenda();
   atualizarTotalVenda();
 }
 function atualizarTotalVenda() {
   const contas = contasDaVenda(itensVendaAtual.reduce((s, i) => s + i.quantidade * i.precoUnitario, 0), 'vendaDesconto', 'vendaDescontoTipo');
   document.getElementById('vendaDescontoResumo').innerHTML = htmlResumoDesconto(contas);
   document.getElementById('vendaTotalTexto').textContent = formatarMoeda(contas.total);
+  guardarVendaComecada();
 }
 ligarCamposDesconto('vendaDesconto', 'vendaDescontoTipo', atualizarTotalVenda);
 
-// Data da venda: começa sempre em "hoje"; dá pra escolher um dia passado
+// Data da venda: "hoje", ou o dia passado que a pessoa escolheu para esta venda
 function prepararDataVenda() {
   const campo = document.getElementById('vendaData');
   campo.max = hojeISO();
-  campo.value = hojeISO();
+  campo.value = diaVendaEscolhido || hojeISO();
   atualizarAvisoDataVenda();
 }
 function atualizarAvisoDataVenda() {
   const dia = document.getElementById('vendaData').value;
-  document.getElementById('vendaDataAviso').classList.toggle('hidden', !dia || dia === hojeISO());
+  document.getElementById('vendaDataAviso').classList.toggle('hidden', !!vendaCorrigindo || !dia || dia === hojeISO());
 }
-document.getElementById('vendaData').addEventListener('change', atualizarAvisoDataVenda);
+document.getElementById('vendaData').addEventListener('change', () => {
+  const dia = document.getElementById('vendaData').value;
+  diaVendaEscolhido = vendaCorrigindo || dia !== hojeISO() ? dia : '';
+  atualizarAvisoDataVenda();
+  guardarVendaComecada();
+});
+// App deixado aberto de um dia para o outro: o "hoje" do campo acompanha o relógio
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') prepararDataVenda(); });
 
 document.getElementById('btnFinalizarVenda').addEventListener('click', () => {
   if (itensVendaAtual.length === 0) { mostrarToast('Adicione ao menos um item.'); return; }
@@ -3386,43 +3606,49 @@ document.getElementById('btnFinalizarVenda').addEventListener('click', () => {
   const clienteId = document.getElementById('vendaCliente').value;
   const formaPagamento = document.getElementById('vendaFormaPagamento').value;
   if (formaPagamento === 'Fiado' && !clienteId) { mostrarToast('Selecione um cliente para venda fiado.'); return; }
-  const diaVenda = document.getElementById('vendaData').value || hojeISO();
+  const vendas = carregar(CHAVES.vendas);
+  const antiga = vendaCorrigindo ? vendas.find((v) => v.id === vendaCorrigindo) : null;
+  if (vendaCorrigindo && !antiga) {
+    terminarVenda();
+    mostrarToast('Essa venda foi cancelada em outro aparelho: não há o que corrigir.');
+    return;
+  }
+  const diaVenda = diaVendaEscolhido || (antiga ? diaDe(antiga.data) : hojeISO());
   if (diaVenda > hojeISO()) { mostrarToast('A data da venda não pode ser no futuro.'); return; }
 
   const contas = contasDaVenda(itensVendaAtual.reduce((s, i) => s + i.quantidade * i.precoUnitario, 0), 'vendaDesconto', 'vendaDescontoTipo');
   if (contas.erro) { mostrarToast(contas.erro); return; }
   const cliente = clienteId ? carregar(CHAVES.clientes).find((c) => c.id === clienteId) : null;
+  const clienteExcluido = antiga && clienteId && !cliente && clienteId === antiga.clienteId;
 
+  // Correção: continua a mesma venda (número, pedido do catálogo e hora, se o dia não mudou)
+  const { subtotal, desconto, descontoPercentual, ...mantem } = antiga || {};
   const venda = {
-    id: gerarId(),
-    data: dataHoraDeDia(diaVenda),
+    ...mantem,
+    id: antiga ? antiga.id : gerarId(),
+    data: antiga && diaDe(antiga.data) === diaVenda ? antiga.data : dataHoraDeDia(diaVenda),
     clienteId: clienteId || '',
-    clienteNome: cliente ? cliente.nome : 'Venda avulsa',
+    clienteNome: cliente ? cliente.nome : (clienteExcluido ? antiga.clienteNome : 'Venda avulsa'),
     itens: itensVendaAtual,
     total: contas.total,
     formaPagamento,
     ...camposDescontoVenda(contas)
   };
-  const vendas = carregar(CHAVES.vendas);
-  vendas.push(venda);
+  if (antiga) vendas[vendas.indexOf(antiga)] = venda; else vendas.push(venda);
   salvar(CHAVES.vendas, vendas);
 
-  // Debita estoque
+  // Estoque: tira o que saiu nesta venda e, na correção, devolve o que a venda antiga tinha tirado
+  const tirar = {};
+  venda.itens.forEach((i) => { tirar[i.produtoId] = (tirar[i.produtoId] || 0) + i.quantidade; });
+  ((antiga && antiga.itens) || []).forEach((i) => { tirar[i.produtoId] = (tirar[i.produtoId] || 0) - i.quantidade; });
   const produtos = carregar(CHAVES.produtos);
-  itensVendaAtual.forEach((item) => {
-    const p = produtos.find((x) => x.id === item.produtoId);
-    if (p) p.estoqueAtual = arred(p.estoqueAtual - item.quantidade);
-  });
+  produtos.forEach((p) => { if (tirar[p.id]) p.estoqueAtual = arred(p.estoqueAtual - tirar[p.id]); });
   salvar(CHAVES.produtos, produtos);
 
-  itensVendaAtual = [];
-  limparCamposDesconto('vendaDesconto', 'vendaDescontoTipo');
-  renderItensVenda();
-  document.getElementById('vendaCliente').value = '';
-  document.getElementById('vendaFormaPagamento').value = 'Dinheiro';
-  prepararDataVenda();
+  terminarVenda();
   renderVendasRecentes();
-  mostrarToast(diaVenda === hojeISO() ? 'Venda registrada com sucesso.' : `Venda registrada no dia ${formatarDataBR(diaVenda)}.`);
+  if (antiga) mostrarToast('Venda corrigida. O estoque e o fiado já foram acertados.');
+  else mostrarToast(diaVenda === hojeISO() ? 'Venda registrada com sucesso.' : `Venda registrada no dia ${formatarDataBR(diaVenda)}.`);
 });
 
 let limiteVendasRecentes = 10;
@@ -3507,6 +3733,7 @@ document.getElementById('btnCancelarVendaRegistrada').addEventListener('click', 
 
   // Remove a venda (isso já reduz o saldo devedor do cliente automaticamente, se era fiado)
   salvar(CHAVES.vendas, vendas.filter((v) => v.id !== id));
+  if (vendaCorrigindo === id) terminarVenda();
 
   // Se a venda veio de um pedido do catálogo, o pedido volta pra lista de "Novos"
   if (venda.pedidoId) {
@@ -3526,8 +3753,8 @@ document.getElementById('btnCancelarVendaRegistrada').addEventListener('click', 
 // INSUMOS (gastos da horta — usados para calcular o lucro real)
 // ============================================================
 function renderInsumos() {
-  const termo = document.getElementById('buscaInsumo').value.trim().toLowerCase();
-  const insumos = carregar(CHAVES.insumos).filter((i) => !termo || i.nome.toLowerCase().includes(termo));
+  const termo = document.getElementById('buscaInsumo').value.trim();
+  const insumos = carregar(CHAVES.insumos).filter((i) => contemBusca(i.nome, termo));
   insumos.sort((a, b) => (b.data || '').localeCompare(a.data || ''));
 
   const hoje = hojeISO();
@@ -3539,7 +3766,7 @@ function renderInsumos() {
 
   const lista = document.getElementById('listaInsumos');
   if (insumos.length === 0) {
-    lista.innerHTML = '<p class="vazio">Nenhum gasto registrado ainda.</p>';
+    lista.innerHTML = `<p class="vazio">${termo ? 'Nenhum gasto com esse nome.' : 'Nenhum gasto registrado ainda.'}</p>`;
     return;
   }
   lista.innerHTML = insumos.map((i) => `
@@ -3615,6 +3842,7 @@ document.getElementById('btnExcluirInsumo').addEventListener('click', () => {
 // PLANTIO (controle de cultivo: data de plantio e previsão de colheita)
 // ============================================================
 let plantioFiltroAtivo = 'todos';
+let plantiosEncerradosAMais = 0; // quantos colhidos/perdidos a pessoa pediu para ver além dos primeiros
 
 function calcularDataPrevista(p) {
   if (!p.dataPlantio) return '9999-12-31';
@@ -3799,6 +4027,7 @@ function statusPlantio(p) {
 document.querySelectorAll('#plantioFiltros [data-filtro]').forEach((btn) => {
   btn.addEventListener('click', () => {
     plantioFiltroAtivo = btn.dataset.filtro;
+    plantiosEncerradosAMais = 0;
     document.querySelectorAll('#plantioFiltros [data-filtro]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     renderPlantios();
@@ -3955,7 +4184,17 @@ document.getElementById('btnSalvarMapaHorta').addEventListener('click', () => {
 function renderPlantios() {
   let plantios = carregar(CHAVES.plantios);
   if (plantioFiltroAtivo !== 'todos') plantios = plantios.filter((p) => statusPlantio(p) === plantioFiltroAtivo);
-  plantios.sort((a, b) => calcularDataPrevista(a).localeCompare(calcularDataPrevista(b)));
+  // Primeiro o que falta colher (o mais atrasado no topo). No fim, o que já foi colhido ou perdido
+  // (o mais recente antes), só alguns de cada vez para não empurrar o resto da tela para longe.
+  const porColher = plantios.filter(plantioAtivo).sort((a, b) => calcularDataPrevista(a).localeCompare(calcularDataPrevista(b)));
+  const fim = (p) => String((p.perdido ? p.dataPerda : p.dataColheita) || '');
+  const encerrados = plantios.filter((p) => !plantioAtivo(p)).sort((a, b) => fim(b).localeCompare(fim(a)));
+  const mostrar = (plantioFiltroAtivo === 'todos' ? 5 : 20) + plantiosEncerradosAMais;
+  const escondidos = Math.max(0, encerrados.length - mostrar);
+  plantios = porColher.concat(encerrados.slice(0, mostrar));
+  const btnMais = document.getElementById('btnMaisPlantios');
+  btnMais.classList.toggle('hidden', !escondidos);
+  btnMais.textContent = `Mostrar mais (${escondidos} já encerrado${escondidos === 1 ? '' : 's'})`;
 
   const rotulos = { andamento: 'Em andamento', pronto: 'Pronto p/ colher', colhido: 'Colhido', perdido: '❌ Perdido' };
   const lista = document.getElementById('listaPlantios');
@@ -4044,6 +4283,7 @@ function abrirModalPlantio(id) {
   document.getElementById('modalPlantio').classList.remove('hidden');
 }
 document.getElementById('btnNovoPlantio').addEventListener('click', () => abrirModalPlantio(null));
+document.getElementById('btnMaisPlantios').addEventListener('click', () => { plantiosEncerradosAMais += 20; renderPlantios(); });
 document.getElementById('btnCancelarPlantio').addEventListener('click', () => document.getElementById('modalPlantio').classList.add('hidden'));
 
 document.getElementById('btnSalvarPlantio').addEventListener('click', () => {
@@ -4235,7 +4475,7 @@ function abrirModalColher(id) {
   esperado.classList.toggle('hidden', !(perdido > 0));
   document.getElementById('colherQuantidade').value = quantidadeRestante(plantio) || '';
 
-  const produtos = carregar(CHAVES.produtos);
+  const produtos = carregar(CHAVES.produtos).sort(porNome);
   const selectDestino = document.getElementById('colherProdutoDestino');
   selectDestino.innerHTML = '<option value="">Não adicionar ao estoque</option>' +
     produtos.map((p) => `<option value="${p.id}">${escapeHTML(p.nome)}</option>`).join('');
@@ -4300,7 +4540,10 @@ document.querySelectorAll('#tarefaFiltros [data-filtro]').forEach((btn) => {
 function renderTarefas() {
   let tarefas = carregar(CHAVES.tarefas);
   if (tarefaFiltroAtivo !== 'todas') tarefas = tarefas.filter((t) => statusTarefa(t) === tarefaFiltroAtivo);
-  tarefas.sort((a, b) => (a.dataPrevista || '').localeCompare(b.dataPrevista || ''));
+  // Primeiro o que falta fazer (a mais atrasada no topo); no fim, as concluídas (a mais recente antes)
+  const conclusao = (t) => String(t.dataConclusao || t.dataPrevista || '');
+  tarefas.sort((a, b) => (a.concluida ? 1 : 0) - (b.concluida ? 1 : 0)
+    || (a.concluida ? conclusao(b).localeCompare(conclusao(a)) : String(a.dataPrevista || '').localeCompare(String(b.dataPrevista || ''))));
 
   const rotulosBadge = { pendentes: 'Pendente', atrasadas: 'Atrasada', concluidas: 'Concluída' };
   const classeBadge = { pendentes: 'andamento', atrasadas: 'atrasado', concluidas: 'colhido' };
@@ -4320,7 +4563,8 @@ function renderTarefas() {
           <div><span class="badge ${classeBadge[status]}">${rotulosBadge[status]}</span></div>
         </div>
         <div style="display:flex;flex-direction:column;gap:6px">
-          ${!t.concluida ? `<button class="primario concluir-tarefa-btn" style="width:auto;padding:8px 10px" data-id="${t.id}">Concluir</button>` : ''}
+          ${!t.concluida ? `<button class="primario concluir-tarefa-btn" style="width:auto;padding:8px 10px" data-id="${t.id}">Concluir</button>`
+            : `<button class="fantasma reabrir-tarefa-btn" style="width:auto;padding:8px 10px" data-id="${t.id}">↩ Reabrir</button>`}
           <button class="whatsapp avisar-tarefa-btn" style="width:auto;padding:8px 10px" data-id="${t.id}">📲</button>
         </div>
       </div>
@@ -4332,6 +4576,9 @@ function renderTarefas() {
   });
   lista.querySelectorAll('.concluir-tarefa-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => { e.stopPropagation(); concluirTarefa(btn.dataset.id); });
+  });
+  lista.querySelectorAll('.reabrir-tarefa-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => { e.stopPropagation(); reabrirTarefa(btn.dataset.id); });
   });
   lista.querySelectorAll('.avisar-tarefa-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => { e.stopPropagation(); avisarTarefaWhatsapp(btn.dataset.id); });
@@ -4394,6 +4641,7 @@ document.getElementById('btnSalvarTarefa').addEventListener('click', () => {
     observacao: document.getElementById('tarefaObservacao').value.trim(),
     concluida: existente ? existente.concluida : false
   };
+  if (existente && existente.dataConclusao) tarefa.dataConclusao = existente.dataConclusao;
   const idx = tarefas.findIndex((t) => t.id === tarefa.id);
   if (idx >= 0) tarefas[idx] = tarefa; else tarefas.push(tarefa);
   salvar(CHAVES.tarefas, tarefas);
@@ -4421,6 +4669,16 @@ function concluirTarefa(id) {
   salvar(CHAVES.tarefas, tarefas);
   renderTarefas();
   mostrarToast('Tarefa concluída. 🎉');
+}
+function reabrirTarefa(id) {
+  const tarefas = carregar(CHAVES.tarefas);
+  const t = tarefas.find((x) => x.id === id);
+  if (!t) return;
+  t.concluida = false;
+  delete t.dataConclusao;
+  salvar(CHAVES.tarefas, tarefas);
+  renderTarefas();
+  mostrarToast('Tarefa reaberta: voltou para as pendentes.');
 }
 
 function avisarTarefaWhatsapp(id) {
@@ -5755,11 +6013,18 @@ function totaisDividasPessoais() {
   const totalReceber = registros.filter((r) => r.tipo === 'receber' && r.saldo > 0.009).reduce((s, r) => s + r.saldo, 0);
   return { totalDevo, totalReceber };
 }
+// O que te pagaram neste mês do que está em "Tenho a receber": sai de lá e entra na renda
+function recebidoDeEmprestimos(mes) {
+  const aReceber = new Set(carregar(CHAVES.financeiros).filter((r) => r.tipo === 'receber').map((r) => r.id));
+  return carregar(CHAVES.pagamentosFinanceiros).filter((p) => aReceber.has(p.registroId) && mesDe(p.data) === mes)
+    .reduce((s, p) => s + (Number(p.valor) || 0), 0);
+}
 
 function renderFinancasRenda() {
   const cfg = carregarConfigPessoal();
   const mesAtual = mesAtualISO();
-  const rendaMes = (cfg.salario || 0) + caixaHortaMes(mesAtual) + lucroServicosCaixaMes(mesAtual);
+  const emprestimosRecebidos = recebidoDeEmprestimos(mesAtual);
+  const rendaMes = (cfg.salario || 0) + caixaHortaMes(mesAtual) + lucroServicosCaixaMes(mesAtual) + emprestimosRecebidos;
 
   const contasFixas = carregar(CHAVES.contasFixas);
   const totalContasFixas = contasFixas.reduce((s, c) => s + c.valor, 0);
@@ -5778,6 +6043,9 @@ function renderFinancasRenda() {
   const situacaoTotal = resultadoMes - totalDevo + totalReceber;
 
   document.getElementById('rendaDashRenda').textContent = formatarMoeda(rendaMes);
+  document.getElementById('rendaDashRendaRotulo').textContent = emprestimosRecebidos > 0.009
+    ? `Renda do mês (salário + horta + serviços + ${formatarMoeda(emprestimosRecebidos)} que te deviam)`
+    : 'Renda do mês (salário + horta + serviços)';
   document.getElementById('rendaDashContas').textContent = formatarMoeda(totalContasFixas);
   document.getElementById('rendaDashCofrinho').textContent = formatarMoeda(cofrinho);
   document.getElementById('rendaDashSobra').textContent = formatarMoeda(sobra);
@@ -8530,11 +8798,15 @@ document.getElementById('btnTestarAvisoCelular').addEventListener('click', async
 // Tocar no aviso do celular abre o app direto na caixa de pedidos (index.html#pedidos).
 function abrirPedidosSeVeioDoAviso() {
   if (location.hash !== '#pedidos' || !nuvemAuth || !nuvemAuth.currentUser) return;
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(history.state, '', location.pathname + location.search);
   renderPedidosCatalogo();
   document.getElementById('modalPedidosCatalogo').classList.remove('hidden');
 }
-window.addEventListener('hashchange', abrirPedidosSeVeioDoAviso);
+window.addEventListener('hashchange', () => {
+  contarPassoDeFora();
+  abrirPedidosSeVeioDoAviso();
+  acertarPasso();
+});
 
 // ============================================================
 // DIAS DE PEDIDO — catalogos/{uid}.diasPedido = dias da semana em que o catálogo aceita
@@ -8888,7 +9160,7 @@ function abrirRegistrarPedido(pedidoId) {
     : '';
 
   // Tenta achar o cliente pelo telefone (compara os últimos 8 dígitos, ignora DDD/+55 diferentes)
-  const clientes = carregar(CHAVES.clientes);
+  const clientes = carregar(CHAVES.clientes).sort(porNome);
   const telPedido = telefoneSemPais(p.clienteTelefone);
   const achado = telPedido.length >= 8
     ? clientes.find((c) => telefoneSemPais(c.telefone).length >= 8 && telefoneSemPais(c.telefone).slice(-8) === telPedido.slice(-8))
@@ -9515,7 +9787,8 @@ function renderClientesSumidos() {
 }
 
 // -------------------- CLIENTE FIXO (leva toda semana) --------------------
-// cliente.fixo = { dias: [1, 4], itens: [{ produtoId, quantidade }], forma, feitos: { 'AAAA-MM-DD': 'venda' | 'pulado' } }
+// cliente.fixo = { dias: [1, 4], itens: [{ produtoId, quantidade }], forma, feitos: { 'AAAA-MM-DD': 'venda' | 'pulado' },
+//                  desde: { 1: 'AAAA-MM-DD' } } — desde = a partir de quando vale cada dia da semana
 let fixoDiasForm = [];
 function prepararFixoDoCliente(cliente) {
   const fixo = cliente.fixo || null;
@@ -9528,7 +9801,7 @@ function prepararFixoDoCliente(cliente) {
   renderDiasFixo();
   const qtd = {};
   ((fixo && fixo.itens) || []).forEach((i) => { qtd[i.produtoId] = i.quantidade; });
-  const produtos = carregar(CHAVES.produtos);
+  const produtos = carregar(CHAVES.produtos).sort(porNome);
   document.getElementById('fixoItens').innerHTML = produtos.length
     ? produtos.map((p) => `<div class="fixo-item"><span>${escapeHTML(p.nome)}${p.unidade ? ` <small style="color:var(--texto-suave)">(${escapeHTML(p.unidade)})</small>` : ''}</span>
         <input type="number" min="0" step="${p.unidade === 'kg' ? '0.1' : '1'}" inputmode="decimal" data-fixo-produto="${p.id}" value="${qtd[p.id] || ''}" placeholder="0"></div>`).join('')
@@ -9563,7 +9836,13 @@ document.getElementById('btnSalvarFixo').addEventListener('click', () => {
   if (!fixoDiasForm.length) { mostrarToast('Escolha em que dia(s) da semana ele leva.'); return; }
   if (!itens.length) { mostrarToast('Coloque a quantidade de pelo menos um produto.'); return; }
   const forma = document.getElementById('fixoForma').value;
-  const c = salvarClienteAlterado(id, (cli) => { cli.fixo = { dias: [...fixoDiasForm].sort(), itens, forma, feitos: (cli.fixo && cli.fixo.feitos) || {} }; });
+  const c = salvarClienteAlterado(id, (cli) => {
+    const antes = cli.fixo || { dias: [] };
+    const dias = [...fixoDiasForm].sort();
+    const desde = {};
+    dias.forEach((d) => { desde[d] = (antes.dias || []).includes(d) ? fixoValeDesde(antes, d) : hojeISO(); }); // dia novo só conta de hoje em diante
+    cli.fixo = { dias, itens, forma, feitos: antes.feitos || {}, desde };
+  });
   if (!c) return;
   prepararFixoDoCliente(c);
   renderClientes();
@@ -9578,26 +9857,56 @@ document.getElementById('btnRemoverFixo').addEventListener('click', () => {
   mostrarToast('Não é mais cliente fixo.');
 });
 
-// Pedidos fixos que caem hoje e ainda não foram registrados nem pulados
-function fixosDeHoje() {
-  const hoje = hojeISO();
-  const diaSemana = new Date(hoje + 'T12:00:00').getDay();
+// Pedidos fixos que caem nestes dias e ainda não foram registrados nem pulados
+function fixosDosDias(dias) {
+  const clientes = carregar(CHAVES.clientes).filter((c) => c.fixo);
+  if (!clientes.length) return [];
   const produtoPorId = {};
   carregar(CHAVES.produtos).forEach((p) => { produtoPorId[p.id] = p; });
-  return carregar(CHAVES.clientes)
-    .filter((c) => c.fixo && (c.fixo.dias || []).includes(diaSemana) && !(c.fixo.feitos || {})[hoje])
+  return dias.flatMap((dia) => clientes
+    .filter((c) => (c.fixo.dias || []).includes(diaDaSemana(dia)) && !(c.fixo.feitos || {})[dia])
     .map((c) => {
       const itens = (c.fixo.itens || []).map((i) => ({ ...i, produto: produtoPorId[i.produtoId] })).filter((i) => i.produto);
       const total = arred(itens.reduce((s, i) => s + precoVigente(i.produto) * i.quantidade, 0), 2);
-      return { cliente: c, itens, total };
+      return { cliente: c, dia, itens, total };
     })
-    .filter((f) => f.itens.length);
+    .filter((f) => f.itens.length));
 }
-function marcarFixo(clienteId, como) {
-  const hoje = hojeISO();
+function fixosDeHoje() { return fixosDosDias([hojeISO()]); }
+function diaDaSemana(dia) { return new Date(dia + 'T12:00:00').getDay(); }
+
+const CHAVE_INICIO_FIXOS = 'hg_fixos_desde';
+function inicioDosFixos() { // dia em que o app começou a cobrar resposta neste aparelho
+  const guardado = localStorage.getItem(CHAVE_INICIO_FIXOS);
+  if (guardado) return guardado;
+  try { localStorage.setItem(CHAVE_INICIO_FIXOS, hojeISO()); } catch (e) { /* memória cheia: tenta na próxima vez */ }
+  return hojeISO();
+}
+// Pedido fixo antigo não tem "desde": vale o primeiro dia que teve resposta ou, sem nenhuma, o início acima
+function fixoValeDesde(fixo, diaSemana) {
+  return (fixo.desde && fixo.desde[diaSemana]) || Object.keys(fixo.feitos || {}).sort()[0] || inicioDosFixos();
+}
+// Os de hoje e os que passaram sem "Vendi" nem "Pular": esses continuam na lista por 7 dias, para a venda não se perder.
+const DIAS_COBRANDO_FIXO = 7;
+function fixosEsperando() {
+  const hoje = hojeISO(), dias = [];
+  for (let n = DIAS_COBRANDO_FIXO; n >= 0; n--) {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    dias.push(dataLocalISO(d));
+  }
+  const lista = fixosDosDias(dias).filter((f) => f.dia === hoje || fixoValeDesde(f.cliente.fixo, diaDaSemana(f.dia)) <= f.dia);
+  if (lista.every((f) => f.dia === hoje)) return lista;
+  // Se naquele dia o cliente já tem venda com algum produto do pedido fixo, ela foi lançada em Vendas: não cobra de novo
+  const clientes = new Set(lista.map((f) => f.cliente.id)), vendido = new Set();
+  carregar(CHAVES.vendas).filter((v) => clientes.has(v.clienteId))
+    .forEach((v) => (v.itens || []).forEach((i) => vendido.add(`${v.clienteId}|${diaDe(v.data)}|${i.produtoId}`)));
+  return lista.filter((f) => f.dia === hoje || !f.itens.some((i) => vendido.has(`${f.cliente.id}|${f.dia}|${i.produtoId}`)));
+}
+function marcarFixo(clienteId, como, dia) {
   salvarClienteAlterado(clienteId, (c) => {
     if (!c.fixo) return;
-    const feitos = { ...(c.fixo.feitos || {}), [hoje]: como };
+    const feitos = { ...(c.fixo.feitos || {}), [dia]: como };
     // guarda só as últimas semanas
     Object.keys(feitos).forEach((d) => { if (diasDesde(d) > 30) delete feitos[d]; });
     c.fixo.feitos = feitos;
@@ -9610,7 +9919,7 @@ function registrarVendaDoFixo(f) {
     return { produtoId: i.produtoId, nome: p.nome, precoUnitario: precoVigente(p), quantidade: i.quantidade };
   });
   const venda = {
-    id: gerarId(), data: new Date().toISOString(), clienteId: f.cliente.id, clienteNome: f.cliente.nome,
+    id: gerarId(), data: dataHoraDeDia(f.dia), clienteId: f.cliente.id, clienteNome: f.cliente.nome,
     itens, total: arred(itens.reduce((s, i) => s + i.precoUnitario * i.quantidade, 0), 2), formaPagamento: f.cliente.fixo.forma || 'Dinheiro'
   };
   const vendas = carregar(CHAVES.vendas);
@@ -9618,37 +9927,41 @@ function registrarVendaDoFixo(f) {
   salvar(CHAVES.vendas, vendas);
   itens.forEach((i) => { const p = produtos.find((x) => x.id === i.produtoId); if (p) p.estoqueAtual = arred(p.estoqueAtual - i.quantidade); });
   salvar(CHAVES.produtos, produtos);
-  marcarFixo(f.cliente.id, 'venda');
+  marcarFixo(f.cliente.id, 'venda', f.dia);
   return venda;
 }
 function renderFixosDeHoje() {
   const box = document.getElementById('dashFixosBox');
-  const lista = fixosDeHoje();
+  const hoje = hojeISO();
+  const lista = fixosEsperando();
+  const quando = (f) => (diasDesde(f.dia) === 1 ? `ontem, ${NOME_DIA[diaDaSemana(f.dia)]} ` : `${NOME_DIA[diaDaSemana(f.dia)]}, `) + formatarDataBR(f.dia).slice(0, 5);
+  document.getElementById('dashFixosTitulo').textContent = lista.some((f) => f.dia < hoje) ? '📅 Pedidos fixos' : '📅 Pedidos fixos de hoje';
   box.classList.toggle('hidden', !lista.length);
   if (!lista.length) { document.getElementById('dashFixos').innerHTML = ''; return; }
-  document.getElementById('dashFixos').innerHTML = lista.map((f) => `
+  document.getElementById('dashFixos').innerHTML = lista.map((f, k) => `
     <div class="item" style="cursor:default">
       <div class="info">
         <strong>${escapeHTML(f.cliente.nome)}</strong>
+        ${f.dia < hoje ? `<small class="aviso-atraso">⏰ De ${quando(f)}: vendeu?</small>` : ''}
         <small>${escapeHTML(f.itens.map((i) => `${formatarQtd(i.quantidade)} ${i.produto.nome}`).join(', '))}</small>
         <small class="linha-extra">${formatarMoeda(f.total)} · ${escapeHTML(f.cliente.fixo.forma || 'Dinheiro')}${f.itens.some((i) => (Number(i.produto.estoqueAtual) || 0) < i.quantidade) ? ' · ⚠️ falta estoque' : ''}</small>
       </div>
       <div class="acoes-fixo">
-        <button class="primario" data-fixo-venda="${f.cliente.id}">✅ Vendi</button>
-        <button class="fantasma" data-fixo-pular="${f.cliente.id}">Pular</button>
+        <button class="primario" data-fixo-venda="${k}">✅ Vendi</button>
+        <button class="fantasma" data-fixo-pular="${k}">Pular</button>
       </div>
     </div>`).join('');
   document.querySelectorAll('[data-fixo-venda]').forEach((b) => b.addEventListener('click', () => {
-    const f = lista.find((x) => x.cliente.id === b.dataset.fixoVenda);
-    if (!f) return;
+    const f = lista[Number(b.dataset.fixoVenda)];
     const venda = registrarVendaDoFixo(f);
     renderDashboard();
-    mostrarToast(`Venda de ${f.cliente.nome} registrada: ${formatarMoeda(venda.total)} (${venda.formaPagamento}).`);
+    mostrarToast(`Venda de ${f.cliente.nome} registrada${f.dia < hoje ? ` no dia ${formatarDataBR(f.dia).slice(0, 5)}` : ''}: ${formatarMoeda(venda.total)} (${venda.formaPagamento}).`);
   }));
   document.querySelectorAll('[data-fixo-pular]').forEach((b) => b.addEventListener('click', () => {
-    marcarFixo(b.dataset.fixoPular, 'pulado');
+    const f = lista[Number(b.dataset.fixoPular)];
+    marcarFixo(f.cliente.id, 'pulado', f.dia);
     renderFixosDeHoje();
-    mostrarToast('Pulado só por hoje.');
+    mostrarToast(f.dia < hoje ? `Pulado: ${f.cliente.nome} não levou ${quando(f)}.` : 'Pulado só por hoje.');
   }));
 }
 
@@ -9726,6 +10039,8 @@ document.getElementById('btnSepararPedidos').addEventListener('click', () => {
 // ============================================================
 const CHAVE_API_VOZ = 'hg_anthropic_key';
 let reconhecimentoVoz = null, ouvindoAgora = false;
+let vendasFaladas = [];  // vendas entendidas pela voz que esperam o "Confirmar"
+let linhasVoz = [];      // o que o último comando já fez
 
 function atualizarUiVoz() {
   const key = localStorage.getItem(CHAVE_API_VOZ);
@@ -9736,12 +10051,16 @@ function atualizarUiVoz() {
 document.getElementById('btnComandoVoz').addEventListener('click', () => {
   document.getElementById('vozTranscript').textContent = '';
   document.getElementById('vozResultado').innerHTML = '';
+  vendasFaladas = [];
+  linhasVoz = [];
   atualizarUiVoz();
   document.getElementById('modalComandoVoz').classList.remove('hidden');
 });
 document.getElementById('btnFecharComandoVoz').addEventListener('click', () => {
   if (reconhecimentoVoz && ouvindoAgora) reconhecimentoVoz.stop();
   document.getElementById('modalComandoVoz').classList.add('hidden');
+  if (vendasFaladas.length) mostrarToast('A venda falada não foi confirmada: nada foi registrado.');
+  vendasFaladas = [];
 });
 document.getElementById('btnSalvarApiKeyVoz').addEventListener('click', () => {
   const key = document.getElementById('vozApiKey').value.trim();
@@ -9835,7 +10154,7 @@ Use "tipo":"resposta" para perguntas ou quando não entender o comando. Campos o
 - "pagamento_cliente": registra que um cliente pagou parte ou todo o fiado da HORTA (abate o saldo devedor dele).
 - "servico": serviço extra feito por fora, fora da horta (pintura automotiva, revitalização de farol, polimento, martelinho de ouro...). servicoTipo = tipo do serviço, valor = quanto cobrou, formaPagamento: Dinheiro, PIX, Cartão ou Fiado.
 - "material_servico": material comprado para os serviços extras (verniz, lixa, massa de polir, tinta, fita...).
-Use nomes de produtos/clientes o mais próximo possível dos já cadastrados.`;
+Em produtoNome e clienteNome: se o que foi falado servir para um só dos cadastrados, use o nome cadastrado. Se servir para mais de um (falou "alface" e existem "Alface crespa" e "Alface americana"), NÃO escolha: devolva o nome do jeito que foi falado. Se o produto não foi falado, deixe produtoNome vazio.`;
 
   try {
     const resp = await fetch('https://api.anthropic.com/v1/messages', {
@@ -9858,9 +10177,12 @@ Use nomes de produtos/clientes o mais próximo possível dos já cadastrados.`;
     const textoResposta = (data.content || []).map((c) => c.text || '').join('').trim();
     const limpo = textoResposta.replace(/```json|```/g, '').trim();
     const parsed = JSON.parse(limpo);
-    aplicarAcoesVoz(parsed.acoes || []);
+    aplicarAcoesVoz(parsed.acoes || [], texto);
+    // Fechou a janela antes da resposta: abre de novo, porque a venda só vale com o "Confirmar"
+    if (vendasFaladas.length) document.getElementById('modalComandoVoz').classList.remove('hidden');
   } catch (err) {
-    resultadoEl.innerHTML = `<p class="vazio">Erro: ${escapeHTML(err.message)}</p>`;
+    linhasVoz = [`❌ Erro: ${err.message}`];
+    mostrarResultadoVoz();
   }
 }
 
@@ -9880,46 +10202,128 @@ function acharClientePorNome(nomeFalado) {
   if (parecidos.length === 1) return { cliente: parecidos[0], duvida: [] };
   return { cliente: null, duvida: parecidos.map((c) => c.nome) };
 }
+
+// Palavras de um nome sem acento, sem "de/da/do" e no singular: "Maços de alfaces" → maco, alface
+const PALAVRAS_LIGACAO = ['a', 'o', 'e', 'de', 'da', 'do', 'das', 'dos', 'com'];
+function palavrasDoNome(texto) {
+  return normalizarCultura(texto).split(/[^a-z0-9]+/).filter((p) => p && !PALAVRAS_LIGACAO.includes(p))
+    .map((p) => (p.length < 4 ? p : p.replace(/[oa]es$/, 'ao').replace(/ns$/, 'm').replace(/([rz])es$/, '$1').replace(/s$/, '')));
+}
+// A IA às vezes completa o nome por conta própria ("alface" vira "Alface crespa"): fica só o que foi dito
+function soOQueFoiFalado(nome, falado) {
+  const ditas = palavrasDoNome(falado);
+  const partes = String(nome || '').split(/\s+/).filter((p) => palavrasDoNome(p).length);
+  const comuns = partes.filter((p) => palavrasDoNome(p).every((x) => ditas.includes(x)));
+  return comuns.length && comuns.length < partes.length ? comuns.join(' ').toLowerCase() : String(nome || '');
+}
+// Nome falado → produtos que servem. Nome igual ganha; depois, os que têm todas as palavras faladas ("alface" serve
+// para "Alface crespa" e "Alface americana"); depois, os que cabem no que foi falado ("maço de coentro" → "Coentro").
+function produtosPorNomeFalado(nomeFalado) {
+  const falado = palavrasDoNome(nomeFalado);
+  if (!falado.length) return [];
+  const produtos = carregar(CHAVES.produtos).sort(porNome).map((produto) => ({ produto, palavras: palavrasDoNome(produto.nome) }));
+  const iguais = produtos.filter((x) => x.palavras.join(' ') === falado.join(' '));
+  if (iguais.length) return iguais.map((x) => x.produto);
+  const comTudo = produtos.filter((x) => falado.every((p) => x.palavras.includes(p)));
+  if (comTudo.length) return comTudo.map((x) => x.produto);
+  const cabem = produtos.filter((x) => x.palavras.length && x.palavras.every((p) => falado.includes(p)));
+  const maior = Math.max(0, ...cabem.map((x) => x.palavras.length));
+  return cabem.filter((x) => x.palavras.length === maior).map((x) => x.produto);
+}
 const FORMAS_PAGAMENTO_FALADAS = { dinheiro: 'Dinheiro', pix: 'PIX', cartao: 'Cartão', fiado: 'Fiado' };
 function formaPagamentoFalada(texto) { return FORMAS_PAGAMENTO_FALADAS[normalizarCultura(texto)] || 'Dinheiro'; }
 
-function aplicarAcoesVoz(acoes) {
-  const resultadoEl = document.getElementById('vozResultado');
+// ---- Venda falada: mostra o que entendeu (ou pergunta qual produto) e só registra depois do toque ----
+function textoVendaFalada(v) {
+  const novo = v.clienteNome && !v.clienteId ? ' (cliente novo)' : '';
+  return `${v.clienteNome ? v.clienteNome + novo : 'Venda avulsa'} · ${v.formaPagamento}`;
+}
+function htmlVendaFalada(v, k) {
+  const total = (p) => formatarMoeda(arred(precoVigente(p) * v.quantidade, 2));
+  if (v.produtos.length > 1) {
+    return `<div class="item" style="cursor:default"><div class="info">
+      <strong>❓ Qual "${escapeHTML(v.falado)}"?</strong>
+      <small>${formatarQtd(v.quantidade)}x · ${escapeHTML(textoVendaFalada(v))}. Toque no certo para registrar a venda:</small>
+      <div class="opcoes-voz">${v.produtos.map((p) => `<button type="button" class="fantasma" data-voz-registrar="${k}" data-voz-produto="${p.id}">${escapeHTML(p.nome)} — ${total(p)}</button>`).join('')}
+        <button type="button" class="perigo" data-voz-descartar="${k}">Nenhum desses</button></div>
+    </div></div>`;
+  }
+  const p = v.produtos[0];
+  return `<div class="item" style="cursor:default"><div class="info">
+    <strong>🛒 ${formatarQtd(v.quantidade)}x ${escapeHTML(p.nome)} — ${total(p)}</strong>
+    <small>${escapeHTML(textoVendaFalada(v))}</small>
+    ${v.quantidade > (Number(p.estoqueAtual) || 0) ? `<small class="aviso-atraso">⚠️ O estoque é só ${formatarQtd(p.estoqueAtual)}</small>` : ''}
+    <div class="acoes" style="margin-top:10px"><button type="button" class="fantasma" data-voz-descartar="${k}">Não</button><button type="button" class="primario" data-voz-registrar="${k}" data-voz-produto="${p.id}">✅ Confirmar</button></div>
+  </div></div>`;
+}
+function mostrarResultadoVoz() {
+  const el = document.getElementById('vozResultado');
+  el.innerHTML = vendasFaladas.map(htmlVendaFalada).join('')
+    + linhasVoz.map((l) => `<div class="item" style="cursor:default"><div class="info">${escapeHTML(l)}</div></div>`).join('')
+    || '<p class="vazio">Não entendi o comando.</p>';
+  el.querySelectorAll('[data-voz-registrar]').forEach((b) => b.addEventListener('click', () => {
+    const v = vendasFaladas[Number(b.dataset.vozRegistrar)];
+    const linha = registrarVendaFalada(v, b.dataset.vozProduto);
+    responderVendaFalada(v, linha);
+    redesenharDepoisDaVoz();
+  }));
+  el.querySelectorAll('[data-voz-descartar]').forEach((b) => b.addEventListener('click', () => {
+    const v = vendasFaladas[Number(b.dataset.vozDescartar)];
+    responderVendaFalada(v, `✖️ Venda de "${v.falado}" não registrada.`);
+  }));
+}
+function responderVendaFalada(v, linha) {
+  vendasFaladas = vendasFaladas.filter((x) => x !== v);
+  linhasVoz.push(linha);
+  mostrarResultadoVoz();
+}
+function registrarVendaFalada(v, produtoId) {
+  const produtos = carregar(CHAVES.produtos);
+  const produto = produtos.find((p) => p.id === produtoId);
+  if (!produto) return `❌ O produto não está mais cadastrado: a venda não foi registrada.`;
+  const clientes = carregar(CHAVES.clientes);
+  let cliente = v.clienteNome ? clientes.find((c) => c.id === v.clienteId) || acharClientePorNome(v.clienteNome).cliente : null;
+  if (v.clienteNome && !cliente) {
+    cliente = { id: gerarId(), nome: v.clienteNome, telefone: '' };
+    clientes.push(cliente);
+    salvar(CHAVES.clientes, clientes);
+  }
+  const preco = precoVigente(produto);
+  const venda = {
+    id: gerarId(), data: new Date().toISOString(), clienteId: cliente ? cliente.id : '',
+    clienteNome: cliente ? cliente.nome : 'Venda avulsa',
+    itens: [{ produtoId: produto.id, nome: produto.nome, precoUnitario: preco, quantidade: v.quantidade }],
+    total: arred(preco * v.quantidade, 2), formaPagamento: v.formaPagamento
+  };
+  const vendas = carregar(CHAVES.vendas);
+  vendas.push(venda);
+  salvar(CHAVES.vendas, vendas);
+  produto.estoqueAtual = arred(produto.estoqueAtual - v.quantidade);
+  salvar(CHAVES.produtos, produtos);
+  return `✅ Venda registrada: ${formatarQtd(v.quantidade)}x ${produto.nome} — ${formatarMoeda(venda.total)} · ${venda.clienteNome} · ${venda.formaPagamento}`;
+}
+
+function aplicarAcoesVoz(acoes, falado = '') {
   const linhas = [];
 
   acoes.forEach((acao) => {
     encerrarGravacao(); // cada ação falada vale sozinha: se uma não couber na memória, as outras ficam
     try {
       if (acao.tipo === 'venda') {
-        const produtos = carregar(CHAVES.produtos);
-        const produto = produtos.find((p) => p.nome.toLowerCase().includes((acao.produtoNome || '').toLowerCase()) || (acao.produtoNome || '').toLowerCase().includes(p.nome.toLowerCase()));
-        if (!produto) { linhas.push(`❌ Produto "${acao.produtoNome}" não encontrado.`); return; }
-        const qtd = Number(acao.quantidade) || 1;
-        let clienteId = '';
+        const nomeProduto = soOQueFoiFalado(acao.produtoNome, falado).trim();
+        if (!nomeProduto) { linhas.push('❓ Não entendi qual foi o produto. Fale de novo com o nome dele. Nada foi registrado.'); return; }
+        const produtos = produtosPorNomeFalado(nomeProduto);
+        if (!produtos.length) { linhas.push(`❌ Produto "${nomeProduto}" não encontrado.`); return; }
+        const quantidade = arred(acao.quantidade) > 0 ? arred(acao.quantidade) : 1;
         const formaPagamento = formaPagamentoFalada(acao.formaPagamento);
-        if (acao.clienteNome) {
-          const achado = acharClientePorNome(acao.clienteNome);
-          if (achado.duvida.length > 1) { linhas.push(`❓ "${acao.clienteNome}" pode ser ${achado.duvida.join(' ou ')}. Fale o nome completo.`); return; }
-          let cliente = achado.cliente;
-          if (!cliente) {
-            const clientes = carregar(CHAVES.clientes);
-            cliente = { id: gerarId(), nome: String(acao.clienteNome).trim(), telefone: '' };
-            clientes.push(cliente);
-            salvar(CHAVES.clientes, clientes);
-          }
-          clienteId = cliente.id;
+        let clienteId = '', clienteNome = String(acao.clienteNome || '').trim();
+        if (clienteNome) {
+          const achado = acharClientePorNome(clienteNome);
+          if (achado.duvida.length > 1) { linhas.push(`❓ "${clienteNome}" pode ser ${achado.duvida.join(' ou ')}. Fale o nome completo.`); return; }
+          if (achado.cliente) { clienteId = achado.cliente.id; clienteNome = achado.cliente.nome; }
         }
-        if (formaPagamento === 'Fiado' && !clienteId) { linhas.push('❌ Venda fiado precisa do nome do cliente. Fale para quem foi.'); return; }
-        const preco = precoVigente(produto);
-        const venda = {
-          id: gerarId(), data: new Date().toISOString(), clienteId,
-          clienteNome: clienteId ? carregar(CHAVES.clientes).find((c) => c.id === clienteId).nome : 'Venda avulsa',
-          itens: [{ produtoId: produto.id, nome: produto.nome, precoUnitario: preco, quantidade: qtd }],
-          total: arred(preco * qtd, 2), formaPagamento
-        };
-        const vendas = carregar(CHAVES.vendas); vendas.push(venda); salvar(CHAVES.vendas, vendas);
-        produto.estoqueAtual = arred(produto.estoqueAtual - qtd); salvar(CHAVES.produtos, produtos);
-        linhas.push(`✅ Venda: ${formatarQtd(qtd)}x ${produto.nome} — ${formatarMoeda(preco * qtd)}`);
+        if (formaPagamento === 'Fiado' && !clienteNome) { linhas.push('❌ Venda fiado precisa do nome do cliente. Fale para quem foi.'); return; }
+        vendasFaladas.push({ falado: nomeProduto, produtos, quantidade, formaPagamento, clienteId, clienteNome });
 
       } else if (acao.tipo === 'gasto') {
         const valor = Number(acao.valor) || 0;
@@ -9965,7 +10369,7 @@ function aplicarAcoesVoz(acoes) {
         const tarefas = carregar(CHAVES.tarefas);
         const tarefa = tarefas.find((t) => !t.concluida && (t.titulo.toLowerCase().includes(acao.titulo.toLowerCase()) || acao.titulo.toLowerCase().includes(t.titulo.toLowerCase())));
         if (!tarefa) { linhas.push(`❌ Nenhuma tarefa pendente parecida com "${acao.titulo}".`); return; }
-        tarefa.concluida = true; salvar(CHAVES.tarefas, tarefas);
+        tarefa.concluida = true; tarefa.dataConclusao = new Date().toISOString(); salvar(CHAVES.tarefas, tarefas);
         linhas.push(`✅ Tarefa concluída: ${tarefa.titulo}`);
 
       } else if (acao.tipo === 'pagamento_cliente') {
@@ -10014,10 +10418,11 @@ function aplicarAcoesVoz(acoes) {
     }
   });
 
-  resultadoEl.innerHTML = linhas.length === 0
-    ? '<p class="vazio">Não entendi o comando.</p>'
-    : linhas.map((l) => `<div class="item" style="cursor:default"><div class="info">${escapeHTML(l)}</div></div>`).join('');
-
+  linhasVoz = linhas;
+  mostrarResultadoVoz();
+  redesenharDepoisDaVoz();
+}
+function redesenharDepoisDaVoz() {
   renderDashboard();
   renderProdutos();
   renderInsumos();
@@ -10032,6 +10437,8 @@ function aplicarAcoesVoz(acoes) {
 // ============================================================
 // INICIALIZAÇÃO
 // ============================================================
+retomarVendaComecada();
+inicioDosFixos(); // antes do painel: marca o dia em que o app começou a cobrar os pedidos fixos sem resposta
 renderDashboard();
 atualizarBadgeContas();
 verificarBackupAutomatico();
