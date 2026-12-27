@@ -450,6 +450,17 @@
   .item input.qtd-item { width: 72px; padding: 6px; text-align: center; font-size: 0.86rem; margin: 4px 4px 0 0; }
   .opcoes-voz { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
   .opcoes-voz button { width: 100%; }
+  .conta-do-mes { border-top: 1px solid var(--borda); margin-top: 10px; font-size: 0.86rem; line-height: 1.4; }
+  .conta-do-mes .separar-linha { padding: 9px 0; }
+  .conta-do-mes .separar-linha[data-salario] { cursor: pointer; }
+  .conta-do-mes .total { font-size: 1rem; font-weight: 700; }
+  .conta-do-mes .total small { font-weight: 400; }
+  .nota-conta { font-size: 0.78rem; line-height: 1.45; color: var(--texto-suave); margin: 8px 0 0; }
+  .nota-conta strong { color: var(--texto); }
+  .nota-conta button { display: block; margin-top: 6px; }
+  .valor-ruim { color: var(--vermelho); }
+  [data-tema="escuro"] .valor-ruim { color: #f87171; }
+  button.btn-conta { width: auto; padding: 10px 12px; font-size: 0.82rem; flex-shrink: 0; }
   .tiles-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .tiles-3 .card { padding: 10px; box-shadow: none; background: var(--bg); }
   .tiles-3 .card .valor { font-size: 1rem; }
@@ -458,7 +469,7 @@
 <body class="tela-inicio-ativa">
 
 <header>
-  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.25.0</span></h1>
+  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.26.0</span></h1>
   <div style="display:flex;gap:8px">
     <button id="btnComandoVoz">🎤</button>
     <button id="btnTema">🌙</button>
@@ -955,23 +966,33 @@
     <button type="button" class="fantasma" data-subaba-fin="dividas" style="flex:1">🤝 Dívidas</button>
   </div>
 
-  <!-- ---- PAINEL: MINHA RENDA (salário, contas fixas, cofrinho, meta) ---- -->
+  <!-- ---- PAINEL: MINHA RENDA (dinheiro de hoje, contas do mês, cofrinho, meta, gastos) ---- -->
   <div id="painelFinancasRenda">
-    <p style="font-size:0.78rem;color:var(--texto-suave);margin-top:0">
-      Visão geral do seu dinheiro: salário, lucro da horta, contas fixas, dívidas e quanto você está guardando.
-    </p>
+    <button type="button" class="primario" id="btnNovoGastoTopo" style="margin-bottom:14px">+ Novo gasto</button>
+
+    <div class="dica-box" id="pedirSaldo">
+      <strong>💰 Quanto dinheiro você tem hoje?</strong>
+      <p style="margin:4px 0 10px">Some o que está no banco, na carteira e em casa. É só dizer uma vez: daí pra frente o app soma o que entra, tira o que sai, e o que sobra passa de um mês para o outro.</p>
+      <button type="button" class="primario" id="btnDizerSaldo">Dizer quanto tenho</button>
+    </div>
+
+    <div class="card" id="cardDinheiro" style="margin-bottom:14px">
+      <div class="titulo-com-botao" style="margin-bottom:4px">
+        <div style="flex:1;min-width:0">
+          <span class="label" id="rendaDashTenhoRotulo">Tenho hoje</span>
+          <span class="valor" id="rendaDashTenho" style="font-size:1.6rem">R$ 0,00</span>
+        </div>
+        <button type="button" class="fantasma btn-conta" id="btnAcertarSaldo">Acertar</button>
+      </div>
+      <p class="nota-conta" id="rendaDashDeOnde" style="margin-top:0"></p>
+      <button type="button" class="link-discreto hidden" id="btnSalarioDoMes" style="padding-top:6px;text-align:left"></button>
+      <div class="conta-do-mes" id="contaDoMes"></div>
+      <div id="notasDaConta"></div>
+    </div>
 
     <div class="card" style="margin-bottom:14px;text-align:center">
-      <span class="label">Situação total (já contando dívidas e a receber)</span>
+      <span class="label">Situação total (tenho hoje + cofrinho + a receber − o que devo)</span>
       <span class="valor" id="rendaDashSituacao" style="font-size:1.6rem">R$ 0,00</span>
-    </div>
-
-    <div class="card alerta" id="cardMetaVendas" style="margin-bottom:14px;text-align:center;display:none">
-      <span class="label">Preciso vender esse mês pra fechar no zero (contas + gastos + dívidas)</span>
-      <span class="valor" id="rendaDashMetaVendas" style="font-size:1.4rem">R$ 0,00</span>
-    </div>
-    <div class="card" id="cardSemMetaVendas" style="margin-bottom:14px;text-align:center;display:none">
-      <span class="label">🎉 Você já está coberto este mês, considerando tudo</span>
     </div>
 
     <h2 class="titulo">Projeção mês a mês</h2>
@@ -982,14 +1003,14 @@
     <p id="projecaoExplicacao" class="dica-box" style="margin-bottom:18px"></p>
 
     <div class="grid-cards">
-      <div class="card"><span class="label" id="rendaDashRendaRotulo">Renda do mês (salário + horta + serviços)</span><span class="valor" id="rendaDashRenda">R$ 0,00</span></div>
+      <div class="card"><span class="label" id="rendaDashRendaRotulo">Renda do mês até hoje (salário + horta + serviços)</span><span class="valor" id="rendaDashRenda">R$ 0,00</span></div>
       <div class="card alerta"><span class="label">Contas fixas do mês</span><span class="valor" id="rendaDashContas">R$ 0,00</span></div>
       <div class="card"><span class="label">Guardado no cofrinho</span><span class="valor" id="rendaDashCofrinho">R$ 0,00</span></div>
-      <div class="card"><span class="label">Sobra disponível (sem dívidas)</span><span class="valor" id="rendaDashSobra">R$ 0,00</span></div>
+      <div class="card alerta"><span class="label">Meus gastos do mês</span><span class="valor" id="rendaDashGastos">R$ 0,00</span></div>
       <div class="card alerta"><span class="label" id="rendaDashDevoRotulo">Eu devo (dívidas)</span><span class="valor" id="rendaDashDevo">R$ 0,00</span></div>
-      <div class="card"><span class="label">Tenho a receber</span><span class="valor" id="rendaDashReceber">R$ 0,00</span></div>
+      <div class="card"><span class="label">Tenho a receber (com o fiado)</span><span class="valor" id="rendaDashReceber">R$ 0,00</span></div>
     </div>
-    <p class="dica-box">Venda no fiado só entra na renda quando o cliente paga. Até lá fica em <strong>Tenho a receber</strong>. O que você guarda no cofrinho sai da <strong>sobra</strong>.</p>
+    <p class="dica-box">Venda no fiado só entra na renda quando o cliente paga. Até lá fica em <strong>Tenho a receber</strong>. O que você guarda no cofrinho sai do <strong>Tenho hoje</strong>, mas continua na <strong>Situação total</strong>.</p>
 
     <div style="display:flex;justify-content:flex-end;margin:0 0 16px">
       <button type="button" class="fantasma" id="btnConfigPessoal" style="width:auto">⚙ Salário e metas</button>
@@ -1010,7 +1031,7 @@
     <h2 class="titulo">Contas fixas do mês</h2>
     <button class="primario" id="btnNovaContaFixa" style="width:100%;margin-bottom:12px">+ Nova conta fixa</button>
     <div id="contasAtrasadasBox" class="hidden" style="margin-bottom:14px">
-      <p class="dica-box"><strong>⚠️ De meses passados, ainda sem marcar como paga.</strong> Se você já pagou, marque aqui.</p>
+      <p class="dica-box"><strong>⚠️ De meses passados, ainda sem marcar como paga.</strong> Se você já pagou, toque em "Paguei" e diga o dia.</p>
       <div class="lista" id="listaContasAtrasadas"></div>
       <button type="button" class="fantasma" id="btnContasAtrasadasPagas" style="width:100%;margin-top:8px">✔ Já paguei todas essas</button>
     </div>
@@ -1027,8 +1048,11 @@
 
     <h2 class="titulo">Meus gastos</h2>
     <p style="font-size:0.78rem;color:var(--texto-suave);margin-top:-6px">Gastos pessoais do dia a dia, por categoria (comida, transporte, etc.). Separado dos gastos da horta.</p>
+    <label>Mês
+      <input type="month" id="gastosMes">
+    </label>
     <div class="grid-cards">
-      <div class="card alerta"><span class="label">Gasto pessoal este mês</span><span class="valor" id="gastoPessoalMesTotal">R$ 0,00</span></div>
+      <div class="card alerta"><span class="label" id="gastoPessoalMesRotulo">Gasto pessoal no mês</span><span class="valor" id="gastoPessoalMesTotal">R$ 0,00</span></div>
     </div>
     <div class="lista" id="resumoCategoriasGasto" style="margin-bottom:12px"></div>
     <button class="primario" id="btnNovoGastoPessoal" style="width:100%;margin-bottom:12px">+ Novo gasto</button>
@@ -2151,10 +2175,84 @@
         <input type="number" min="1" max="31" id="contaFixaDia">
       </label>
     </div>
+    <label id="contaFixaInicioWrap">Primeira vez que paga
+      <select id="contaFixaInicio"></select>
+    </label>
     <div class="acoes">
       <button class="fantasma" id="btnCancelarContaFixa">Cancelar</button>
       <button class="perigo hidden" id="btnExcluirContaFixa">Excluir</button>
       <button class="primario" id="btnSalvarContaFixa">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: PAGAR CONTA FIXA ===================== -->
+<div id="modalPagarConta" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3 id="tituloModalPagarConta">Paguei a conta</h3>
+    <p class="sub-titulo" id="pagarContaInfo"></p>
+    <div class="linha">
+      <label>Quanto pagou (R$)
+        <input type="number" step="0.01" min="0.01" id="pagarContaValor">
+      </label>
+      <label>Dia em que pagou
+        <input type="date" id="pagarContaData">
+      </label>
+    </div>
+    <div class="atalhos-dias" id="pagarContaAtalhos">
+      <button type="button" class="fantasma" id="btnPagueiHoje">Paguei hoje</button>
+      <button type="button" class="fantasma" id="btnPagueiNoVencimento">Paguei no vencimento</button>
+    </div>
+    <p class="dica-box" id="pagarContaEfeito"></p>
+    <div class="acoes">
+      <button class="fantasma" id="btnCancelarPagarConta">Cancelar</button>
+      <button class="perigo hidden" id="btnNaoPagueiConta">Não paguei</button>
+      <button class="primario" id="btnSalvarPagarConta">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: QUANTO DINHEIRO EU TENHO ===================== -->
+<div id="modalSaldo" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3>Quanto dinheiro você tem agora?</h3>
+    <p class="sub-titulo" id="saldoExplicacao"></p>
+    <label>Tenho agora (R$)
+      <input type="number" step="0.01" id="saldoValor">
+    </label>
+    <div id="saldoSalarioWrap">
+      <p class="rotulo" id="saldoSalarioPergunta"></p>
+      <div class="escolha-dupla" id="saldoSalario">
+        <button type="button" class="fantasma" data-escolha="sim">Já caiu</button>
+        <button type="button" class="fantasma" data-escolha="nao">Ainda não</button>
+      </div>
+    </div>
+    <p class="dica-box" id="saldoDica"></p>
+    <div class="acoes">
+      <button class="fantasma" id="btnCancelarSaldo">Cancelar</button>
+      <button class="primario" id="btnSalvarSaldo">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: SALÁRIO DE UM MÊS (valor e dia em que caiu) ===================== -->
+<div id="modalSalarioMes" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3 id="tituloModalSalarioMes">Salário do mês</h3>
+    <p class="sub-titulo">Se veio com outro valor ou caiu em outro dia, corrija aqui.</p>
+    <div class="linha">
+      <label>Valor (R$)
+        <input type="number" step="0.01" min="0" id="salarioMesValor">
+      </label>
+      <label>Dia em que caiu
+        <input type="date" id="salarioMesData">
+      </label>
+    </div>
+    <p class="dica-box" id="salarioMesEfeito"></p>
+    <button type="button" class="primario" id="btnSalarioCaiu">Já caiu</button>
+    <div class="acoes">
+      <button class="fantasma" id="btnCancelarSalarioMes">Cancelar</button>
+      <button class="fantasma" id="btnSalarioNaoCaiu">Ainda não caiu</button>
     </div>
   </div>
 </div>
@@ -2226,6 +2324,34 @@
         <input type="date" id="financeiroData">
       </label>
     </div>
+    <div id="financeiroDinheiroWrap">
+      <p class="rotulo" id="financeiroDinheiroPergunta"></p>
+      <div class="escolha-dupla" id="financeiroDinheiro">
+        <button type="button" class="fantasma" data-escolha="sim"></button>
+        <button type="button" class="fantasma" data-escolha="nao"></button>
+      </div>
+    </div>
+    <div id="financeiroPlanoWrap">
+      <label>Como vai pagar?
+        <select id="financeiroPlano">
+          <option value="">Sem data certa</option>
+          <option value="mensal">Um valor todo mês (parcelas)</option>
+          <option value="unica">De uma vez só, num dia certo</option>
+        </select>
+      </label>
+      <div class="linha" id="financeiroParcelaWrap" style="align-items:flex-end">
+        <label>Quanto por mês (R$)
+          <input type="number" step="0.01" min="0.01" id="financeiroParcela">
+        </label>
+        <label>Próxima parcela em
+          <input type="date" id="financeiroProxima">
+        </label>
+      </div>
+      <label id="financeiroVenceWrap">Vai pagar em
+        <input type="date" id="financeiroVence">
+      </label>
+      <p class="dica-box" id="financeiroPlanoDica"></p>
+    </div>
     <label>Observação (opcional)
       <textarea id="financeiroObs" rows="2"></textarea>
     </label>
@@ -2247,9 +2373,18 @@
     </div>
 
     <div id="detalheFinanceiroBaixaSection">
-      <label id="detalheFinanceiroLabelPagamento">Registrar pagamento (R$)
-        <input type="number" step="0.01" min="0.01" id="detalheFinanceiroPagamentoValor">
+      <div class="linha" style="align-items:flex-end">
+        <label id="detalheFinanceiroLabelPagamento">Registrar pagamento (R$)
+          <input type="number" step="0.01" min="0.01" id="detalheFinanceiroPagamentoValor">
+        </label>
+        <label>Dia
+          <input type="date" id="detalheFinanceiroPagamentoData">
+        </label>
+      </div>
+      <label id="detalheFinanceiroSoAbaterWrap" style="flex-direction:row;align-items:center;gap:8px;color:var(--texto)">
+        <input type="checkbox" id="detalheFinanceiroSoAbater" style="width:20px;height:20px;flex-shrink:0"> Só abater da dívida: esse dinheiro já saiu por uma conta fixa
       </label>
+      <p class="dica-box" id="detalheFinanceiroEfeito"></p>
       <button class="primario" id="btnRegistrarPagamentoFinanceiro">Registrar</button>
     </div>
 
@@ -2403,7 +2538,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    ============================================================ */
 
 // -------------------- ARMAZENAMENTO --------------------
-const APP_VERSION = '3.25.0';
+const APP_VERSION = '3.26.0';
 const CHAVES = { produtos: 'hg_produtos', clientes: 'hg_clientes', vendas: 'hg_vendas', encomendas: 'hg_encomendas', pagamentos: 'hg_pagamentos', insumos: 'hg_insumos', plantios: 'hg_plantios', tarefas: 'hg_tarefas', financeiros: 'hg_financeiros', pagamentosFinanceiros: 'hg_pagamentos_financeiros', contasFixas: 'hg_contas_fixas', contasFixasPagas: 'hg_contas_fixas_pagas', cofrinhoMov: 'hg_cofrinho_mov', gastosPessoais: 'hg_gastos_pessoais', mapaBancadas: 'hg_mapa_bancadas', pedidosProcessados: 'hg_pedidos_processados', servicos: 'hg_servicos', orcamentos: 'hg_orcamentos', materiaisServicos: 'hg_materiais_servicos', pagamentosServicos: 'hg_pagamentos_servicos', medicoesSolucao: 'hg_medicoes_solucao', trocasSolucao: 'hg_trocas_solucao', culturas: 'hg_culturas' };
 const CATEGORIAS_GASTO_PESSOAL = ['Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Casa', 'Vestuário', 'Outros'];
 const CATEGORIAS_INSUMO = ['Sementes/Mudas', 'Nutrientes/Solução', 'Substrato', 'Energia/Água', 'Embalagens', 'Equipamentos', 'Outros'];
@@ -2543,10 +2678,7 @@ function irParaAba(nome) {
   if (nome === 'tarefas') renderTarefas();
   if (nome === 'servicos') renderServicos();
   if (nome === 'adubacao') renderAdubacao();
-  if (nome === 'financas') {
-    const subabaDividasAtiva = document.getElementById('painelFinancasDividas').style.display !== 'none';
-    if (subabaDividasAtiva) renderFinancas(); else renderFinancasRenda();
-  }
+  if (nome === 'financas') abrirFinancas();
   if (trocouDeTela) window.scrollTo(0, 0);
 }
 document.querySelectorAll('.bottom-nav button').forEach((b) => b.addEventListener('click', () => irParaAba(b.dataset.tab)));
@@ -6377,6 +6509,34 @@ function saldoFinanceiro(registroId) {
   return registro.valorTotal - totalPago;
 }
 
+// -------------------- QUANTO DA DÍVIDA VENCE --------------------
+// "plano" diz como a dívida vai ser paga: { tipo: 'mensal', parcela, primeira, jaPago } ou { tipo: 'unica', vence }.
+// jaPago = quanto já estava pago quando você disse a parcela. Sem plano, a dívida não tem data e fica fora da conta do mês.
+function pagoNoPlano(r) { return Math.max(0, arred(r.valorTotal - r.saldo - (r.plano.jaPago || 0), 2)); }
+function diaDaParcela(plano, n) { return diaNoMes(mesMais(plano.primeira.slice(0, 7), n), plano.primeira.slice(8)); }
+// Quanto vence até um dia. Parcela atrasada entra junto; se pagou a mais, as próximas já ficam pagas.
+function dividaAte(r, dia) {
+  if (!r.plano) return 0;
+  if (r.plano.tipo === 'unica') return r.plano.vence <= dia ? r.saldo : 0;
+  let vencidas = 0;
+  while (diaDaParcela(r.plano, vencidas) <= dia && vencidas * r.plano.parcela < r.valorTotal) vencidas++;
+  return arred(Math.min(r.saldo, Math.max(0, vencidas * r.plano.parcela - pagoNoPlano(r))), 2);
+}
+// O próximo pagamento combinado (null = sem data, ou já quitada)
+function proximaParcela(r) {
+  if (!r.plano || r.saldo <= 0.009) return null;
+  if (r.plano.tipo === 'unica') return { dia: r.plano.vence, valor: r.saldo };
+  const pago = pagoNoPlano(r), pagas = Math.floor((pago + 0.009) / r.plano.parcela);
+  return { dia: diaDaParcela(r.plano, pagas), valor: arred(Math.min(r.saldo, r.plano.parcela * (pagas + 1) - pago), 2) };
+}
+function textoDoPlano(r) {
+  const proxima = proximaParcela(r);
+  if (!proxima) return 'sem data para pagar';
+  const venceu = proxima.dia < hojeISO(), dia = diaCurto(proxima.dia);
+  if (r.plano.tipo === 'unica') return venceu ? `venceu dia ${dia}` : `pagar até ${dia}`;
+  return `${formatarMoeda(r.plano.parcela)} por mês, ${venceu ? 'venceu' : 'próxima'} dia ${dia}`;
+}
+
 function renderFinancas() {
   const registros = carregar(CHAVES.financeiros).map((r) => ({ ...r, saldo: saldoFinanceiro(r.id) }));
 
@@ -6406,7 +6566,7 @@ function renderFinancas() {
     const corValor = quitado ? 'color:var(--texto-suave)' : (r.tipo === 'devo' ? 'color:var(--vermelho)' : 'color:var(--verde-escuro)');
     const rotulo = r.tipo === 'devo' ? 'Eu devo' : 'A receber';
     return `<div class="item ${classe}" data-id="${r.id}" onclick="abrirDetalheFinanceiro('${r.id}')">
-      <div class="info"><strong>${escapeHTML(r.nome)}</strong><small>${rotulo}${quitado ? ' · quitado' : ''}</small></div>
+      <div class="info"><strong>${escapeHTML(r.nome)}</strong><small>${rotulo}${quitado ? ' · quitado' : r.tipo === 'devo' ? ` · ${textoDoPlano(r)}` : ''}</small></div>
       <div class="valor-direita" style="${corValor}">${formatarMoeda(quitado ? r.valorTotal : r.saldo)}</div>
     </div>`;
   }).join('');
@@ -6421,60 +6581,109 @@ document.querySelectorAll('#financasFiltros button').forEach((b) => {
   });
 });
 
+// Duas opções em botões: uma fica marcada
+function marcarEscolha(id, valor) { document.querySelectorAll(`#${id} [data-escolha]`).forEach((b) => b.classList.toggle('active', b.dataset.escolha === valor)); }
+function escolhaFeita(id) { const b = document.querySelector(`#${id} .active`); return b ? b.dataset.escolha : ''; }
+document.querySelectorAll('#financeiroDinheiro [data-escolha], #saldoSalario [data-escolha]')
+  .forEach((b) => b.addEventListener('click', () => marcarEscolha(b.parentElement.id, b.dataset.escolha)));
+
+let planoNaJanela = ''; // como estavam os campos do plano quando a janela abriu
+function camposDoPlano() { return ['Plano', 'Parcela', 'Proxima', 'Vence'].map((c) => document.getElementById('financeiro' + c).value).join('|'); }
 function abrirModalFinanceiro(id) {
-  document.getElementById('financeiroId').value = id || '';
-  document.getElementById('btnExcluirFinanceiro').classList.toggle('hidden', !id);
-  if (id) {
-    const r = carregar(CHAVES.financeiros).find((x) => x.id === id);
-    document.getElementById('tituloModalFinanceiro').textContent = 'Editar registro';
-    document.getElementById('financeiroTipo').value = r.tipo;
-    document.getElementById('financeiroNome').value = r.nome;
-    document.getElementById('financeiroValor').value = r.valorTotal;
-    document.getElementById('financeiroData').value = r.data;
-    document.getElementById('financeiroObs').value = r.obs || '';
-  } else {
-    document.getElementById('tituloModalFinanceiro').textContent = 'Novo registro';
-    document.getElementById('financeiroTipo').value = 'devo';
-    document.getElementById('financeiroNome').value = '';
-    document.getElementById('financeiroValor').value = '';
-    document.getElementById('financeiroData').value = hojeISO();
-    document.getElementById('financeiroObs').value = '';
-  }
+  const r = carregar(CHAVES.financeiros).find((x) => x.id === id);
+  const campo = (nome, valor) => { document.getElementById('financeiro' + nome).value = valor; };
+  document.getElementById('tituloModalFinanceiro').textContent = r ? 'Editar registro' : 'Novo registro';
+  document.getElementById('btnExcluirFinanceiro').classList.toggle('hidden', !r);
+  campo('Id', r ? r.id : '');
+  campo('Tipo', r ? r.tipo : 'devo');
+  campo('Nome', r ? r.nome : '');
+  campo('Valor', r ? r.valorTotal : '');
+  campo('Data', r ? r.data : hojeISO());
+  campo('Obs', (r && r.obs) || '');
+  const plano = (r && r.plano) || {}, proxima = plano.tipo === 'mensal' ? proximaParcela({ ...r, saldo: saldoFinanceiro(r.id) }) : null;
+  campo('Plano', plano.tipo || '');
+  campo('Parcela', plano.parcela || '');
+  campo('Proxima', proxima ? proxima.dia : '');
+  campo('Vence', plano.vence || '');
+  planoNaJanela = camposDoPlano();
+  marcarEscolha('financeiroDinheiro', r ? (r.dinheiro ? 'sim' : 'nao') : '');
+  ajustarFormFinanceiro();
   document.getElementById('modalFinanceiro').classList.remove('hidden');
+  document.querySelector('#modalFinanceiro .modal-box').scrollTop = 0;
 }
+// As perguntas mudam com o tipo, a data e o jeito de pagar
+function ajustarFormFinanceiro() {
+  const valor = (nome) => document.getElementById('financeiro' + nome).value;
+  const mostrar = (nome, sim) => document.getElementById(nome).classList.toggle('hidden', !sim);
+  const devo = valor('Tipo') === 'devo', plano = valor('Plano');
+  // De antes do dia em que você disse quanto dinheiro tem: já está dentro daquele valor, não precisa perguntar
+  mostrar('financeiroDinheiroWrap', (valor('Data') || hojeISO()) >= baseDoDinheiro().dia);
+  document.getElementById('financeiroDinheiroPergunta').textContent = devo ? 'Entrou dinheiro na sua mão?' : 'Saiu dinheiro da sua mão?';
+  const [sim, nao] = document.querySelectorAll('#financeiroDinheiro [data-escolha]');
+  sim.textContent = devo ? 'Sim, peguei emprestado' : 'Sim, emprestei';
+  nao.textContent = devo ? 'Não, foi compra ou conta' : 'Não, foi venda ou serviço';
+  mostrar('financeiroPlanoWrap', devo);
+  mostrar('financeiroParcelaWrap', plano === 'mensal');
+  mostrar('financeiroVenceWrap', plano === 'unica');
+  document.getElementById('financeiroPlanoDica').textContent = plano === 'mensal' ? 'Na conta de cada mês entra só a parcela, não a dívida inteira. Se essa parcela já está nas suas contas fixas, escolha "Sem data certa" para não contar duas vezes.'
+    : plano === 'unica' ? 'Ela entra na conta do mês em que vence.' : 'Sem data, ela aparece em "Eu devo", mas não entra no que você precisa vender no mês.';
+}
+['Tipo', 'Data', 'Plano'].forEach((nome) => document.getElementById('financeiro' + nome).addEventListener('change', ajustarFormFinanceiro));
 document.getElementById('btnNovoFinanceiro').addEventListener('click', () => abrirModalFinanceiro());
 document.getElementById('btnCancelarFinanceiro').addEventListener('click', () => document.getElementById('modalFinanceiro').classList.add('hidden'));
 
+function planoDoForm(antes) {
+  const valor = (nome) => document.getElementById('financeiro' + nome).value, tipo = valor('Plano');
+  if (antes && camposDoPlano() === planoNaJanela) return antes.plano; // não mexeu no plano
+  if (!tipo) return null;
+  if (tipo === 'unica') return valor('Vence') ? { tipo, vence: valor('Vence') } : { erro: 'Diga o dia em que vai pagar.' };
+  const parcela = parseFloat(valor('Parcela')), primeira = valor('Proxima');
+  if (!(parcela > 0) || !primeira) return { erro: 'Diga o valor da parcela e o dia da próxima.' };
+  return { tipo, parcela, primeira, jaPago: antes ? arred(antes.valorTotal - saldoFinanceiro(antes.id), 2) : 0 };
+}
 document.getElementById('btnSalvarFinanceiro').addEventListener('click', () => {
   const nome = document.getElementById('financeiroNome').value.trim();
   const valor = parseFloat(document.getElementById('financeiroValor').value);
   if (!nome) { mostrarToast('Informe o nome.'); return; }
   if (!valor || valor <= 0) { mostrarToast('Informe um valor válido.'); return; }
-  const idExistente = document.getElementById('financeiroId').value;
-  const registros = carregar(CHAVES.financeiros);
+  const tipo = document.getElementById('financeiroTipo').value, idExistente = document.getElementById('financeiroId').value;
+  const registros = carregar(CHAVES.financeiros), idx = registros.findIndex((r) => r.id === idExistente), antes = registros[idx];
+  const perguntou = !document.getElementById('financeiroDinheiroWrap').classList.contains('hidden'), disse = escolhaFeita('financeiroDinheiro');
+  if (perguntou && !disse) { mostrarToast(`Diga se ${tipo === 'devo' ? 'entrou dinheiro na sua mão' : 'saiu dinheiro da sua mão'}.`, 3500); return; }
+  const plano = tipo === 'devo' ? planoDoForm(antes) : null;
+  if (plano && plano.erro) { mostrarToast(plano.erro, 3500); return; }
   const registro = {
+    ...antes,
     id: idExistente || gerarId(),
-    tipo: document.getElementById('financeiroTipo').value,
+    tipo,
     nome,
     valorTotal: valor,
     data: document.getElementById('financeiroData').value || hojeISO(),
     obs: document.getElementById('financeiroObs').value.trim()
   };
-  const idx = registros.findIndex((r) => r.id === registro.id);
+  if (perguntou) registro.dinheiro = disse === 'sim'; // peguei emprestado ou emprestei: mexe no "Tenho hoje"
+  if (plano) registro.plano = plano; else delete registro.plano;
   if (idx >= 0) registros[idx] = registro; else registros.push(registro);
   salvar(CHAVES.financeiros, registros);
   document.getElementById('modalFinanceiro').classList.add('hidden');
-  renderFinancas();
-  mostrarToast('Registro salvo.');
+  redesenharFinancas();
+  if (!antes && registro.dinheiro) avisarDinheiro('Registro salvo.', registro.data); else mostrarToast('Registro salvo.');
 });
 
 document.getElementById('btnExcluirFinanceiro').addEventListener('click', () => {
-  const id = document.getElementById('financeiroId').value;
-  if (!confirm('Excluir este registro e todo o histórico de pagamentos dele?')) return;
-  salvar(CHAVES.financeiros, carregar(CHAVES.financeiros).filter((r) => r.id !== id));
-  salvar(CHAVES.pagamentosFinanceiros, carregar(CHAVES.pagamentosFinanceiros).filter((p) => p.registroId !== id));
+  const id = document.getElementById('financeiroId').value, r = carregar(CHAVES.financeiros).find((x) => x.id === id);
+  if (!r || !confirm('Excluir este registro e todo o histórico de pagamentos dele?')) return;
+  const todos = carregar(CHAVES.pagamentosFinanceiros), dele = todos.filter((p) => p.registroId === id);
+  const chaves = new Set(['divida' + id, ...dele.map((p) => 'pagou' + p.id)]);
+  const contados = contaDoDinheiro().movs.filter((m) => chaves.has(m.chave)), mexeu = somarCampo(contados, 'valor');
+  const foiDeVerdade = Math.abs(mexeu) > 0.009 && confirm(`Por causa deste registro ${mexeu < 0 ? 'saíram' : 'entraram'} ${formatarMoeda(Math.abs(mexeu))}.\n\nOK = foi de verdade: o dinheiro que você tem continua igual.\nCancelar = foi anotado por engano: desfazer na conta do dinheiro.`);
+  // O que foi pago fica guardado sem o registro, para o dinheiro não voltar. O empréstimo em si vira um pagamento ao contrário.
+  const ficam = foiDeVerdade ? dele.map((p) => ({ ...p, tipo: r.tipo, nome: r.nome, dinheiro: !!r.dinheiro })) : [];
+  if (foiDeVerdade && contados.some((m) => m.chave === 'divida' + id)) ficam.push({ id: gerarId(), registroId: id, data: r.data, valor: r.valorTotal, tipo: r.tipo === 'devo' ? 'receber' : 'devo', nome: r.nome, dinheiro: true });
+  salvar(CHAVES.financeiros, carregar(CHAVES.financeiros).filter((x) => x.id !== id));
+  salvar(CHAVES.pagamentosFinanceiros, [...todos.filter((p) => p.registroId !== id), ...ficam]);
   document.getElementById('modalFinanceiro').classList.add('hidden');
-  renderFinancas();
+  redesenharFinancas();
   mostrarToast('Registro excluído.');
 });
 
@@ -6487,7 +6696,7 @@ function renderHistoricoFinanceiro(registroId) {
     return;
   }
   div.innerHTML = pagamentos.map((p) => `<div class="item" style="cursor:default">
-    <div class="info"><strong>Pagamento</strong><small>${new Date(p.data).toLocaleDateString('pt-BR')}</small></div>
+    <div class="info"><strong>Pagamento</strong><small>${new Date(p.data).toLocaleDateString('pt-BR')}${p.soAbater ? ' · saiu por uma conta fixa' : ''}</small></div>
     <div class="valor-direita">${formatarMoeda(p.valor)}</div>
     <button type="button" class="perigo btn-mini" data-apagar-pag-fin="${p.id}" title="Apagar este pagamento">🗑️</button>
   </div>`).join('');
@@ -6496,7 +6705,7 @@ function renderHistoricoFinanceiro(registroId) {
     if (!pag || !confirm(`Apagar este pagamento de ${formatarMoeda(pag.valor)} (${new Date(pag.data).toLocaleDateString('pt-BR')})?`)) return;
     salvar(CHAVES.pagamentosFinanceiros, carregar(CHAVES.pagamentosFinanceiros).filter((x) => x.id !== pag.id));
     abrirDetalheFinanceiro(registroId);
-    renderFinancas();
+    redesenharFinancas();
     mostrarToast('Pagamento apagado.');
   }));
 }
@@ -6504,18 +6713,33 @@ function renderHistoricoFinanceiro(registroId) {
 function abrirDetalheFinanceiro(id) {
   const r = carregar(CHAVES.financeiros).find((x) => x.id === id);
   if (!r) return;
-  const saldo = saldoFinanceiro(id);
+  const saldo = saldoFinanceiro(id), devo = r.tipo === 'devo', proxima = devo ? proximaParcela({ ...r, saldo }) : null;
   document.getElementById('modalDetalheFinanceiro').dataset.financeiroId = id;
   document.getElementById('detalheFinanceiroNome').textContent = r.nome;
-  document.getElementById('detalheFinanceiroTipoTexto').textContent = r.tipo === 'devo' ? 'Eu devo' : 'Tenho a receber';
-  document.getElementById('detalheFinanceiroLabelSaldo').textContent = r.tipo === 'devo' ? 'Saldo que ainda devo' : 'Saldo a receber';
+  document.getElementById('detalheFinanceiroTipoTexto').textContent = !devo ? 'Tenho a receber' : saldo > 0.009 ? `Eu devo · ${textoDoPlano({ ...r, saldo })}` : 'Eu devo';
+  document.getElementById('detalheFinanceiroLabelSaldo').textContent = devo ? 'Saldo que ainda devo' : 'Saldo a receber';
   document.getElementById('detalheFinanceiroSaldo').textContent = formatarMoeda(Math.max(saldo, 0));
-  document.getElementById('detalheFinanceiroLabelPagamento').firstChild.textContent = r.tipo === 'devo' ? 'Registrar pagamento feito (R$)' : 'Registrar valor recebido (R$)';
-  document.getElementById('detalheFinanceiroPagamentoValor').value = '';
+  document.getElementById('detalheFinanceiroLabelPagamento').firstChild.textContent = devo ? 'Registrar pagamento feito (R$)' : 'Registrar valor recebido (R$)';
+  document.getElementById('detalheFinanceiroPagamentoValor').value = proxima ? proxima.valor.toFixed(2) : '';
+  const data = document.getElementById('detalheFinanceiroPagamentoData');
+  data.value = data.max = hojeISO();
+  document.getElementById('detalheFinanceiroSoAbater').checked = false;
+  document.getElementById('detalheFinanceiroSoAbaterWrap').classList.toggle('hidden', !devo || !carregar(CHAVES.contasFixas).length);
   document.getElementById('detalheFinanceiroBaixaSection').classList.toggle('hidden', saldo <= 0.009);
+  prepararEfeito('');
+  mostrarEfeitoDetalhe();
   renderHistoricoFinanceiro(id);
   document.getElementById('modalDetalheFinanceiro').classList.remove('hidden');
 }
+function soAbaterDaDivida() {
+  return !document.getElementById('detalheFinanceiroSoAbaterWrap').classList.contains('hidden') && document.getElementById('detalheFinanceiroSoAbater').checked;
+}
+function mostrarEfeitoDetalhe() {
+  const r = carregar(CHAVES.financeiros).find((x) => x.id === document.getElementById('modalDetalheFinanceiro').dataset.financeiroId);
+  const valor = parseFloat(document.getElementById('detalheFinanceiroPagamentoValor').value) || 0;
+  mostrarEfeito('detalheFinanceiroEfeito', soAbaterDaDivida() ? 0 : r.tipo === 'devo' ? -valor : valor, document.getElementById('detalheFinanceiroPagamentoData').value);
+}
+['PagamentoValor', 'PagamentoData', 'SoAbater'].forEach((nome) => document.getElementById('detalheFinanceiro' + nome).addEventListener('input', mostrarEfeitoDetalhe));
 
 document.getElementById('btnFecharDetalheFinanceiro').addEventListener('click', () => document.getElementById('modalDetalheFinanceiro').classList.add('hidden'));
 document.getElementById('btnEditarFinanceiroDetalhe').addEventListener('click', () => {
@@ -6527,20 +6751,30 @@ document.getElementById('btnEditarFinanceiroDetalhe').addEventListener('click', 
 document.getElementById('btnRegistrarPagamentoFinanceiro').addEventListener('click', () => {
   const registroId = document.getElementById('modalDetalheFinanceiro').dataset.financeiroId;
   const valor = parseFloat(document.getElementById('detalheFinanceiroPagamentoValor').value);
+  const dia = document.getElementById('detalheFinanceiroPagamentoData').value || hojeISO(), soAbater = soAbaterDaDivida();
   if (!valor || valor <= 0) { mostrarToast('Informe um valor válido.'); return; }
+  if (dia > hojeISO()) { mostrarToast('A data não pode ser depois de hoje.'); return; }
   const saldoAtual = saldoFinanceiro(registroId);
   if (valor > saldoAtual + 0.009) { mostrarToast('Valor maior que o saldo em aberto.'); return; }
   const pagamentos = carregar(CHAVES.pagamentosFinanceiros);
-  pagamentos.push({ id: gerarId(), registroId, data: new Date().toISOString(), valor });
+  pagamentos.push({ id: gerarId(), registroId, data: dataHoraDeDia(dia), valor, ...(soAbater ? { soAbater } : {}) });
   salvar(CHAVES.pagamentosFinanceiros, pagamentos);
-  mostrarToast('Registrado.');
+  if (soAbater) mostrarToast('Abatido da dívida.'); else avisarDinheiro('Registrado.', dia);
   abrirDetalheFinanceiro(registroId);
-  renderFinancas();
+  redesenharFinancas();
 });
 
 // ============================================================
 // SUB-ABAS DA TELA FINANÇAS (Minha Renda / Dívidas)
 // ============================================================
+function abrirFinancas() { // entrou na aba: gastos do mês atual e cofrinho resumido, mesmo que antes estivesse vendo outra coisa
+  mesDosGastos = '';
+  verTodoCofrinho = false;
+  redesenharFinancas();
+}
+function redesenharFinancas() {
+  if (document.getElementById('painelFinancasDividas').style.display !== 'none') renderFinancas(); else renderFinancasRenda();
+}
 document.querySelectorAll('#financasSubAbas button').forEach((b) => {
   b.addEventListener('click', () => {
     document.querySelectorAll('#financasSubAbas button').forEach((x) => x.classList.remove('active'));
@@ -6548,8 +6782,7 @@ document.querySelectorAll('#financasSubAbas button').forEach((b) => {
     const alvo = b.dataset.subabaFin;
     document.getElementById('painelFinancasRenda').style.display = alvo === 'renda' ? '' : 'none';
     document.getElementById('painelFinancasDividas').style.display = alvo === 'dividas' ? '' : 'none';
-    if (alvo === 'renda') renderFinancasRenda();
-    else renderFinancas();
+    redesenharFinancas();
   });
 });
 
@@ -7215,7 +7448,7 @@ function cobrarServicoWhatsapp(id) {
 }
 
 // ============================================================
-// MINHA RENDA (salário, contas fixas, cofrinho, meta de economia)
+// MINHA RENDA (dinheiro que você tem, salário, contas fixas, cofrinho, meta de economia)
 // ============================================================
 // Dinheiro da horta no mês: o que entrou de verdade (venda à vista + fiado recebido) menos os gastos.
 // Venda no fiado só conta quando o cliente paga; até lá ela fica em "Tenho a receber".
@@ -7236,59 +7469,160 @@ function saldoCofrinho() {
   return carregar(CHAVES.cofrinhoMov).reduce((s, m) => s + (m.tipo === 'deposito' ? m.valor : -m.valor), 0);
 }
 
+// Dívidas e valores a receber em aberto. "desteMes" é só a parte das dívidas que vence até o fim do mês.
 function totaisDividasPessoais() {
-  const registros = carregar(CHAVES.financeiros).map((r) => ({ ...r, saldo: saldoFinanceiro(r.id) }));
-  const totalDevo = registros.filter((r) => r.tipo === 'devo' && r.saldo > 0.009).reduce((s, r) => s + r.saldo, 0);
-  const totalReceber = registros.filter((r) => r.tipo === 'receber' && r.saldo > 0.009).reduce((s, r) => s + r.saldo, 0);
-  return { totalDevo, totalReceber };
+  const abertos = carregar(CHAVES.financeiros).map((r) => ({ ...r, saldo: saldoFinanceiro(r.id) })).filter((r) => r.saldo > 0.009);
+  const devo = abertos.filter((r) => r.tipo === 'devo'), fimDoMes = diaNoMes(mesAtualISO(), 31);
+  return {
+    totalDevo: somarCampo(devo, 'saldo'),
+    totalReceber: somarCampo(abertos.filter((r) => r.tipo === 'receber'), 'saldo'),
+    desteMes: arred(devo.reduce((s, r) => s + dividaAte(r, fimDoMes), 0), 2),
+    semData: devo.filter((r) => !r.plano)
+  };
 }
-// O que te pagaram neste mês do que está em "Tenho a receber": sai de lá e entra na renda
+// O que te pagaram neste mês do que está em "Tenho a receber": sai de lá e entra na renda.
+// Dinheiro que você emprestou e voltou não é renda: já era seu.
 function recebidoDeEmprestimos(mes) {
-  const aReceber = new Set(carregar(CHAVES.financeiros).filter((r) => r.tipo === 'receber').map((r) => r.id));
-  return carregar(CHAVES.pagamentosFinanceiros).filter((p) => aReceber.has(p.registroId) && mesDe(p.data) === mes)
-    .reduce((s, p) => s + (Number(p.valor) || 0), 0);
+  const registros = new Map(carregar(CHAVES.financeiros).map((r) => [r.id, r]));
+  return somarCampo(carregar(CHAVES.pagamentosFinanceiros).filter((p) => {
+    const r = registros.get(p.registroId) || p;
+    return r.tipo === 'receber' && !r.dinheiro && mesDe(p.data) === mes;
+  }), 'valor');
+}
+
+// -------------------- O DINHEIRO QUE VOCÊ TEM --------------------
+// Você diz uma vez quanto tem ("Acertar"). Daí pra frente o app soma o que entra e tira o que sai, e o que sobra
+// passa de um mês para o outro. A conta é refeita toda vez a partir desse dia: corrigir ou apagar um lançamento já
+// acerta o valor. Enquanto você não disser quanto tem, ela começa do zero no dia 1º de cada mês.
+function baseDoDinheiro(cfg = carregarConfigPessoal()) {
+  const s = cfg.saldo;
+  if (!s || !s.dia) return { informada: false, valor: 0, dia: mesAtualISO() + '-01', jaContados: new Set() };
+  // jaContados = o que já estava anotado naquele dia: já está dentro do valor que você disse
+  return { informada: true, valor: Number(s.valor) || 0, dia: s.dia, jaContados: new Set(s.jaContados || []) };
+}
+// Tudo que entrou (+) e saiu (−) do bolso desde um dia. A "chave" diz qual lançamento é.
+function movimentosDoDinheiro(desde, cfg) {
+  const movs = [];
+  const anotar = (chave, data, valor) => {
+    const dia = diaDe(data);
+    if (dia >= desde && Number(valor)) movs.push({ chave, dia, valor: Number(valor) });
+  };
+  carregar(CHAVES.vendas).forEach((v) => { if (v.formaPagamento !== 'Fiado') anotar('venda' + v.id, v.data, v.total); });
+  carregar(CHAVES.pagamentos).forEach((p) => anotar('fiado' + chaveDoPagamento(p), p.data, p.valor));
+  carregar(CHAVES.insumos).forEach((i) => anotar('insumo' + i.id, i.data, -i.valor));
+  carregar(CHAVES.servicos).forEach((s) => { if (s.formaPagamento !== 'Fiado' && !servicoMarcado(s)) anotar('servico' + s.id, s.data, s.valor); });
+  carregar(CHAVES.pagamentosServicos).forEach((p) => anotar('recebido' + p.id, p.data, p.valor));
+  carregar(CHAVES.materiaisServicos).forEach((m) => anotar('material' + m.id, m.data, -m.valor));
+  carregar(CHAVES.gastosPessoais).forEach((g) => anotar('gasto' + g.id, g.data, -g.valor));
+  // Guardar no cofrinho tira do que está à mão; retirar devolve
+  carregar(CHAVES.cofrinhoMov).forEach((m) => anotar('cofrinho' + m.id, m.data, m.tipo === 'deposito' ? -m.valor : m.valor));
+  const contas = new Map(carregar(CHAVES.contasFixas).map((c) => [c.id, c])), pagas = new Map();
+  carregar(CHAVES.contasFixasPagas).forEach((p) => pagas.set(`conta${p.contaId}|${p.mes}`, p));
+  pagas.forEach((p, chave) => anotar(chave, diaPago(p, contas.get(p.contaId)), -valorPago(p, contas.get(p.contaId))));
+  // Dívidas: o empréstimo que passou pela sua mão e cada pagamento. Registro excluído: o pagamento diz de que tipo era.
+  const registros = new Map(carregar(CHAVES.financeiros).map((r) => [r.id, r]));
+  registros.forEach((r) => { if (r.dinheiro) anotar('divida' + r.id, r.data, r.tipo === 'devo' ? r.valorTotal : -r.valorTotal); });
+  carregar(CHAVES.pagamentosFinanceiros).forEach((p) => {
+    const { tipo } = registros.get(p.registroId) || p;
+    if (tipo && !p.soAbater) anotar('pagou' + p.id, p.data, tipo === 'devo' ? -p.valor : p.valor);
+  });
+  salariosDesde(desde.slice(0, 7), cfg).forEach((s) => { if (salarioCaiu(s)) anotar('salario' + s.mes, s.data, s.valor); });
+  return movs;
+}
+function contaDoDinheiro(cfg = carregarConfigPessoal()) {
+  const base = baseDoDinheiro(cfg), hoje = hojeISO();
+  const movs = movimentosDoDinheiro(base.dia, cfg).filter((m) => !base.jaContados.has(m.chave));
+  const entrou = somarCampo(movs.filter((m) => m.dia <= hoje && m.valor > 0), 'valor');
+  const saiu = -somarCampo(movs.filter((m) => m.dia <= hoje && m.valor < 0), 'valor');
+  return { base, movs, entrou, saiu, tenho: arred(base.valor + entrou - saiu, 2) };
+}
+
+// ---- Salário: conta sozinho no dia combinado ----
+// Se caiu noutro dia, com outro valor ou ainda não caiu, fica anotado em "salarios" (data '' = ainda não caiu).
+function salarioDoMes(mes, cfg) {
+  const anotado = (cfg.salarios || []).find((s) => s.mes === mes);
+  if (anotado) return anotado;
+  const era = valendoEm(cfg.salarioAntes, mes) || { valor: cfg.salario, dia: cfg.diaRecebimento };
+  return { mes, valor: Number(era.valor) || 0, data: diaNoMes(mes, era.dia), automatico: true };
+}
+function salarioCaiu(s) { return !!s.data && s.data <= hojeISO(); }
+// Os salários de um mês até agora, e os de antes que você anotou (um pode ter atrasado)
+function salariosDesde(mes, cfg) {
+  const lista = (cfg.salarios || []).filter((s) => s.mes < mes);
+  for (let m = mes; m <= mesAtualISO(); m = mesSeguinte(m)) lista.push(salarioDoMes(m, cfg));
+  return lista.filter((s) => s.valor > 0);
+}
+function anotarSalario(cfg, salario) { return { ...cfg, salarios: [...(cfg.salarios || []).filter((s) => s.mes !== salario.mes), salario] }; }
+
+// ---- Valor que mudou (salário ou conta): cada valor antigo guarda até que mês valeu ("ate") ----
+function valendoEm(antigos, mes) { // undefined = vale o de agora
+  return (antigos || []).filter((v) => v.ate >= mes).sort((a, b) => a.ate.localeCompare(b.ate))[0];
+}
+function guardarAntigo(antigos, valor) { // o que já estava guardado para esses meses não muda
+  const lista = antigos || [];
+  return lista.some((v) => v.ate >= valor.ate) ? lista : [...lista, valor];
+}
+
+// ---- "Ao salvar, seu Tenho hoje vai de X para Y": aparece antes de salvar, embaixo do valor e do dia ----
+let contaNaJanela = null; // como estava o dinheiro quando a janela abriu, e quanto dele é deste lançamento
+function prepararEfeito(chave) {
+  const { base, movs, tenho } = contaDoDinheiro();
+  contaNaJanela = { base, tenho, este: somarCampo(movs.filter((m) => m.chave === chave), 'valor'), jaContado: base.jaContados.has(chave) };
+}
+function mostrarEfeito(idTexto, valor, dia) {
+  const { base, tenho, este, jaContado } = contaNaJanela, el = document.getElementById(idTexto);
+  const conta = !jaContado && dia >= base.dia, depois = arred(tenho - este + (conta ? valor : 0), 2);
+  el.classList.toggle('hidden', !base.informada || !valor || !dia);
+  el.textContent = Math.abs(depois - tenho) > 0.009 ? `Ao salvar, seu "Tenho hoje" vai de ${formatarMoeda(tenho)} para ${formatarMoeda(depois)}.`
+    : dia < base.dia ? `Foi antes de ${diaCurto(base.dia)}, quando você disse quanto tinha. O "Tenho hoje" não muda.`
+      : jaContado ? 'Já estava dentro do valor que você disse ter. O "Tenho hoje" não muda.' : 'O "Tenho hoje" não muda.';
+}
+// Depois de salvar: com quanto ficou, ou por que não mudou
+function avisarDinheiro(texto, dia) {
+  const { base, tenho } = contaDoDinheiro();
+  const resto = !base.informada ? '' : dia < base.dia ? ` O "Tenho hoje" não muda: foi antes de ${diaCurto(base.dia)}.`
+    : dia > hojeISO() ? ` Só entra na conta no dia ${diaCurto(dia)}.` : ` Agora você tem ${formatarMoeda(tenho)}.`;
+  mostrarToast(texto + resto, resto ? 3500 : 2400);
 }
 
 function renderFinancasRenda() {
-  const cfg = carregarConfigPessoal();
-  const mesAtual = mesAtualISO();
-  const emprestimosRecebidos = recebidoDeEmprestimos(mesAtual);
-  const rendaMes = (cfg.salario || 0) + caixaHortaMes(mesAtual) + lucroServicosCaixaMes(mesAtual) + emprestimosRecebidos;
+  const cfg = carregarConfigPessoal(), hoje = hojeISO(), mesAtual = mesAtualISO(), fimDoMes = diaNoMes(mesAtual, 31);
+  const dinheiro = contaDoDinheiro(cfg), cofrinho = saldoCofrinho(), dividas = totaisDividasPessoais();
+  const contas = contasDoMes(mesAtual), faltam = contas.filter((l) => !l.pago), atrasadas = contasFixasDeMesesPassados();
+  const salarios = salariosDesde(dinheiro.base.dia.slice(0, 7), cfg), aEntrar = salarios.filter((s) => !salarioCaiu(s));
 
-  const contasFixas = carregar(CHAVES.contasFixas);
-  const totalContasFixas = contasFixas.reduce((s, c) => s + c.valor, 0);
-  const cofrinho = saldoCofrinho();
-  const gastosPessoaisMes = carregar(CHAVES.gastosPessoais).filter((g) => (g.data || '').slice(0, 7) === mesAtual).reduce((s, g) => s + g.valor, 0);
-  const dividasPessoais = totaisDividasPessoais();
-  const atrasadas = contasFixasDeMesesPassados();
-  const totalAtrasado = atrasadas.reduce((s, a) => s + a.conta.valor, 0);
-  const totalDevo = dividasPessoais.totalDevo + totalAtrasado;
-  const totalReceber = dividasPessoais.totalReceber + totalFiadoServicos() + totalFiadoClientes();
-  const resultadoMes = rendaMes - totalContasFixas - gastosPessoaisMes;
-  // O que foi para o cofrinho este mês não está disponível para gastar, mas continua sendo seu:
-  // sai da sobra e não mexe na situação total. O que foi retirado volta para a sobra.
-  const guardadoNoMes = carregar(CHAVES.cofrinhoMov).filter((m) => mesDe(m.data) === mesAtual).reduce((s, m) => s + (m.tipo === 'deposito' ? m.valor : -m.valor), 0);
-  const sobra = resultadoMes - guardadoNoMes;
-  const situacaoTotal = resultadoMes - totalDevo + totalReceber;
+  // O salário só entra na renda depois que cai
+  const salarioRecebido = somarCampo(salarios.filter((s) => salarioCaiu(s) && s.data.slice(0, 7) === mesAtual), 'valor');
+  const emprestimosRecebidos = recebidoDeEmprestimos(mesAtual);
+  const rendaMes = salarioRecebido + caixaHortaMes(mesAtual) + lucroServicosCaixaMes(mesAtual) + emprestimosRecebidos;
+
+  // Até o fim do mês: o que ainda entra e o que ainda vence. Das dívidas, só a parte que tem data neste mês.
+  // O que te devem fica de fora: não dá para ter certeza de quando pagam.
+  const totalAEntrar = somarCampo(aEntrar, 'valor'), totalFaltam = somarCampo(faltam, 'valor'), totalAtrasado = somarCampo(atrasadas, 'valor');
+  const anotadoDepois = somarCampo(dinheiro.movs.filter((m) => m.dia > hoje && m.dia <= fimDoMes), 'valor');
+  const deveSobrar = arred(dinheiro.tenho + totalAEntrar + anotadoDepois - totalFaltam - totalAtrasado - dividas.desteMes, 2);
+
+  // Situação total = o que é seu hoje menos o que você deve hoje (conta fixa só vira dívida depois que vence).
+  // Pagar uma dívida, emprestar ou guardar no cofrinho não muda este número: o dinheiro só troca de lugar.
+  const totalVencido = arred(totalAtrasado + somarCampo(faltam.filter(contaVenceu), 'valor'), 2);
+  const totalDevo = dividas.totalDevo + totalVencido;
+  const totalReceber = dividas.totalReceber + totalFiadoServicos() + totalFiadoClientes();
+  const situacaoTotal = arred(dinheiro.tenho + cofrinho + totalReceber - totalDevo, 2);
+
+  renderContaDoMes({ dinheiro, aEntrar, faltam, atrasadas, dividas, anotadoDepois, deveSobrar, totalReceber, salarioDeste: salarios.find((s) => s.mes === mesAtual && salarioCaiu(s)) });
 
   document.getElementById('rendaDashRenda').textContent = formatarMoeda(rendaMes);
-  document.getElementById('rendaDashRendaRotulo').textContent = emprestimosRecebidos > 0.009
-    ? `Renda do mês (salário + horta + serviços + ${formatarMoeda(emprestimosRecebidos)} que te deviam)`
-    : 'Renda do mês (salário + horta + serviços)';
-  document.getElementById('rendaDashContas').textContent = formatarMoeda(totalContasFixas);
+  const partes = [salarioRecebido > 0 ? 'salário' : '', 'horta', 'serviços', emprestimosRecebidos > 0.009 ? `${formatarMoeda(emprestimosRecebidos)} que te deviam` : ''].filter(Boolean).join(' + ');
+  document.getElementById('rendaDashRendaRotulo').textContent = `Renda do mês até hoje (${partes}${aEntrar.some((s) => s.mes === mesAtual) ? ', ainda sem o salário' : ''})`;
+  document.getElementById('rendaDashContas').textContent = formatarMoeda(somarCampo(contas, 'valor'));
   document.getElementById('rendaDashCofrinho').textContent = formatarMoeda(cofrinho);
-  document.getElementById('rendaDashSobra').textContent = formatarMoeda(sobra);
+  document.getElementById('rendaDashGastos').textContent = formatarMoeda(somarCampo(carregar(CHAVES.gastosPessoais).filter((g) => mesDe(g.data) === mesAtual), 'valor'));
   document.getElementById('rendaDashDevo').textContent = formatarMoeda(totalDevo);
-  document.getElementById('rendaDashDevoRotulo').textContent = totalAtrasado > 0 ? 'Eu devo (dívidas + contas atrasadas)' : 'Eu devo (dívidas)';
+  document.getElementById('rendaDashDevoRotulo').textContent = totalVencido > 0 ? 'Eu devo (dívidas + contas vencidas)' : 'Eu devo (dívidas)';
   document.getElementById('rendaDashReceber').textContent = formatarMoeda(totalReceber);
   const elSituacao = document.getElementById('rendaDashSituacao');
   elSituacao.textContent = formatarMoeda(situacaoTotal);
   elSituacao.style.color = situacaoTotal < 0 ? 'var(--vermelho)' : 'var(--verde-escuro)';
-
-  const metaVendas = Math.max(0, -situacaoTotal);
-  document.getElementById('cardMetaVendas').style.display = metaVendas > 0.009 ? '' : 'none';
-  document.getElementById('cardSemMetaVendas').style.display = metaVendas > 0.009 ? 'none' : '';
-  if (metaVendas > 0.009) document.getElementById('rendaDashMetaVendas').textContent = formatarMoeda(metaVendas);
 
   // Meta de economia
   if (cfg.metaValor && cfg.metaValor > 0) {
@@ -7303,100 +7637,38 @@ function renderFinancasRenda() {
     document.getElementById('rendaMetaBox').style.display = 'none';
   }
 
-  // Contas fixas
   renderContasAtrasadas(atrasadas);
-  const pagas = carregar(CHAVES.contasFixasPagas).filter((p) => p.mes === mesAtual).map((p) => p.contaId);
-  const diaHoje = new Date().getDate();
-  const listaContas = document.getElementById('listaContasFixas');
-  if (contasFixas.length === 0) {
-    listaContas.innerHTML = '<p class="vazio">Nenhuma conta fixa cadastrada.</p>';
-  } else {
-    listaContas.innerHTML = [...contasFixas].sort((a, b) => (a.dia || 0) - (b.dia || 0)).map((c) => {
-      const paga = pagas.includes(c.id);
-      let selo = '';
-      if (!paga && c.dia) {
-        const venc = diaVencimentoNoMes(c.dia);
-        const falta = venc - diaHoje;
-        if (falta < 0) selo = `<span class="badge atrasado">⚠️ Venceu dia ${venc}</span>`;
-        else if (falta === 0) selo = '<span class="badge atrasado">Vence hoje</span>';
-        else if (falta <= 3) selo = `<span class="badge andamento">Vence em ${falta} dia${falta > 1 ? 's' : ''}</span>`;
-      }
-      return `<div class="item">
-        <div class="info" onclick="abrirModalContaFixa('${c.id}')" style="cursor:pointer">
-          <strong>${escapeHTML(c.nome)}</strong><small>Vence dia ${c.dia || '-'}${paga ? ' · ✔ paga este mês' : ''}</small>
-          ${selo ? `<div>${selo}</div>` : ''}
-        </div>
-        <div style="display:flex;align-items:center;gap:10px">
-          <div class="valor-direita" style="${paga ? 'color:var(--texto-suave)' : ''}">${formatarMoeda(c.valor)}</div>
-          <input type="checkbox" ${paga ? 'checked' : ''} onclick="event.stopPropagation(); toggleContaFixaPaga('${c.id}')" title="Marcar como paga este mês">
-        </div>
-      </div>`;
-    }).join('');
-  }
+  renderContasFixas(contas);
+  renderCofrinho();
 
-  // Cofrinho - histórico
-  const movs = [...carregar(CHAVES.cofrinhoMov)].sort((a, b) => b.data.localeCompare(a.data));
-  const listaCofrinho = document.getElementById('listaCofrinho');
-  if (movs.length === 0) {
-    listaCofrinho.innerHTML = '<p class="vazio">Nenhuma movimentação ainda.</p>';
-  } else {
-    listaCofrinho.innerHTML = movs.map((m) => `<div class="item" style="cursor:default">
-      <div class="info"><strong>${m.tipo === 'deposito' ? 'Guardado' : 'Retirado'}</strong><small>${new Date(m.data).toLocaleDateString('pt-BR')}${m.obs ? ' · ' + escapeHTML(m.obs) : ''}</small></div>
-      <div class="valor-direita" style="${m.tipo === 'deposito' ? 'color:var(--verde-escuro)' : 'color:var(--vermelho)'}">${m.tipo === 'deposito' ? '+' : '−'} ${formatarMoeda(m.valor)}</div>
-      <button type="button" class="perigo btn-mini" onclick="apagarMovCofrinho('${m.id}')" title="Apagar este movimento">🗑️</button>
-    </div>`).join('');
-  }
-
-  // Sugestão de reserva (usa o "% de reserva" do ⚙ Salário e metas)
+  // Sugestão de reserva (usa o "% de reserva" do ⚙ Salário e metas). O que foi retirado no mês não conta como guardado.
   const sugestaoEl = document.getElementById('sugestaoReserva');
   const pctReserva = Number(cfg.percentualReserva) || 0;
   if (pctReserva > 0 && rendaMes > 0) {
-    const sugerido = rendaMes * pctReserva / 100;
-    const guardadoMes = carregar(CHAVES.cofrinhoMov).filter((m) => m.tipo === 'deposito' && mesDe(m.data) === mesAtual).reduce((t, m) => t + m.valor, 0);
-    const faltaGuardar = sugerido - guardadoMes;
+    const doMes = (tipo) => somarCampo(carregar(CHAVES.cofrinhoMov).filter((m) => m.tipo === tipo && mesDe(m.data) === mesAtual), 'valor');
+    const sugerido = arred(rendaMes * pctReserva / 100, 2), guardou = doMes('deposito'), retirou = doMes('saque');
+    const ficou = Math.max(0, arred(guardou - retirou, 2)), faltaGuardar = arred(sugerido - ficou, 2);
+    const jaGuardou = retirou > 0.009 ? `Guardou ${formatarMoeda(guardou)} e retirou ${formatarMoeda(retirou)}` : `Já guardou ${formatarMoeda(guardou)}`;
     sugestaoEl.innerHTML = faltaGuardar > 0.009
-      ? `💡 Sugestão: guardar <strong>${formatarMoeda(sugerido)}</strong> este mês (${pctReserva}% da renda). Já guardou ${formatarMoeda(guardadoMes)}, faltam <strong>${formatarMoeda(faltaGuardar)}</strong>.`
-      : `✅ Reserva do mês feita: ${formatarMoeda(guardadoMes)} guardados (${pctReserva}% da renda = ${formatarMoeda(sugerido)}).`;
+      ? `💡 Sugestão: guardar <strong>${formatarMoeda(sugerido)}</strong> este mês (${pctReserva}% do que já entrou). ${jaGuardou}, faltam <strong>${formatarMoeda(faltaGuardar)}</strong>.`
+      : `✅ Reserva do mês feita: ${formatarMoeda(ficou)} guardados (${pctReserva}% do que já entrou = ${formatarMoeda(sugerido)}).`;
     sugestaoEl.classList.remove('hidden');
   } else {
     sugestaoEl.classList.add('hidden');
   }
 
-  // Gastos pessoais
-  document.getElementById('gastoPessoalMesTotal').textContent = formatarMoeda(gastosPessoaisMes);
+  renderGastosPessoais();
 
-  const gastosMes = carregar(CHAVES.gastosPessoais).filter((g) => (g.data || '').slice(0, 7) === mesAtual);
-  const porCategoria = {};
-  gastosMes.forEach((g) => { porCategoria[g.categoria] = (porCategoria[g.categoria] || 0) + g.valor; });
-  const resumoCat = document.getElementById('resumoCategoriasGasto');
-  const categorias = Object.keys(porCategoria).sort((a, b) => porCategoria[b] - porCategoria[a]);
-  if (categorias.length === 0) {
-    resumoCat.innerHTML = '';
-  } else {
-    resumoCat.innerHTML = categorias.map((cat) => `<div class="item">
-      <div class="info"><strong>${escapeHTML(cat)}</strong></div>
-      <div class="valor-direita">${formatarMoeda(porCategoria[cat])}</div>
-    </div>`).join('');
-  }
-
-  const todosGastos = [...carregar(CHAVES.gastosPessoais)].sort((a, b) => (b.data || '').localeCompare(a.data || '')).slice(0, 20);
-  const listaGastos = document.getElementById('listaGastosPessoais');
-  if (todosGastos.length === 0) {
-    listaGastos.innerHTML = '<p class="vazio">Nenhum gasto registrado ainda.</p>';
-  } else {
-    listaGastos.innerHTML = todosGastos.map((g) => `<div class="item" onclick="abrirModalGastoPessoal('${g.id}')">
-      <div class="info"><strong>${escapeHTML(g.nome)}</strong><small>${escapeHTML(g.categoria)} · ${g.data ? new Date(g.data + 'T00:00:00').toLocaleDateString('pt-BR') : ''}</small></div>
-      <div class="valor-direita">${formatarMoeda(g.valor)}</div>
-    </div>`).join('');
-  }
-
-  // Projeção mês a mês: parte da situação de hoje e soma um "mês típico" a cada mês.
+  // Projeção mês a mês: parte da situação de hoje, completa o que falta deste mês e soma um "mês típico" a cada mês.
   // (Antes somava o mês atual: no comecinho do mês quase não tinha venda, mas as contas
   // fixas já contavam inteiras — e o gráfico despencava todo dia 1º.)
-  const tipico = estimativaMesTipico(cfg, totalContasFixas);
+  const tipico = estimativaMesTipico(cfg, somarCampo(carregar(CHAVES.contasFixas), 'valor'));
+  const restoDoMes = (diasNoMes(mesAtual) - Number(hoje.slice(8))) / diasNoMes(mesAtual);
+  const faltaDesteMes = Math.round(totalAEntrar + anotadoDepois - totalFaltam + somarCampo(faltam.filter(contaVenceu), 'valor')
+    + (tipico.horta.valor + tipico.servicos.valor - tipico.gastos.valor) * restoDoMes);
   const projecao = [situacaoTotal];
-  for (let i = 1; i <= 6; i++) projecao.push(projecao[i - 1] + Math.round(tipico.total));
-  document.getElementById('projecaoExplicacao').innerHTML = textoMesTipico(tipico);
+  for (let i = 1; i <= 6; i++) projecao.push(projecao[i - 1] + (i === 1 ? faltaDesteMes : 0) + Math.round(tipico.total));
+  document.getElementById('projecaoExplicacao').innerHTML = textoMesTipico(tipico, faltaDesteMes);
 
   const cursorMes = new Date();
   const rotulosProjecao = ['Hoje'];
@@ -7408,6 +7680,120 @@ function renderFinancasRenda() {
   desenharGraficoBarras(document.getElementById('graficoProjecaoFinanceira'), projecao, rotulosProjecao);
   atualizarBadgeContas();
 }
+
+// O quadro do alto: quanto você tem, o que ainda entra e sai até o fim do mês e quanto deve sobrar (ou falta vender)
+function renderContaDoMes(c) {
+  const { base, tenho, entrou, saiu } = c.dinheiro;
+  document.getElementById('pedirSaldo').classList.toggle('hidden', base.informada);
+  document.getElementById('btnAcertarSaldo').classList.toggle('hidden', !base.informada);
+  document.getElementById('rendaDashTenhoRotulo').textContent = base.informada ? 'Tenho hoje' : 'Só deste mês, até hoje (sem o que você já tinha)';
+  const elTenho = document.getElementById('rendaDashTenho');
+  elTenho.textContent = formatarMoeda(tenho);
+  elTenho.classList.toggle('valor-ruim', tenho < 0);
+  const mexeu = entrou || saiu ? `entrou ${formatarMoeda(entrou)} e saiu ${formatarMoeda(saiu)}` : 'não entrou nem saiu nada';
+  document.getElementById('rendaDashDeOnde').textContent = base.informada ? `Eram ${formatarMoeda(base.valor)} em ${diaCurto(base.dia)}. De lá pra cá ${mexeu}.` : maiuscula(mexeu) + '.';
+  const elSalario = document.getElementById('btnSalarioDoMes'), salario = c.salarioDeste;
+  elSalario.classList.toggle('hidden', !salario);
+  if (salario) {
+    elSalario.textContent = `💼 Salário de ${mesFalado(salario.mes)}: ${formatarMoeda(salario.valor)}, caiu dia ${diaCurto(salario.data)}. Mudar`;
+    elSalario.dataset.salario = salario.mes;
+  }
+
+  const linha = (nome, valor, extra = '', dados = '') => `<div class="separar-linha"${dados}><span>${nome}${extra ? `<br><small>${extra}</small>` : ''}</span><strong>${valor < 0 ? '−' : '+'} ${formatarMoeda(Math.abs(valor))}</strong></div>`;
+  const linhas = [
+    ...c.aEntrar.map((s) => linha(`💼 Salário de ${mesFalado(s.mes)}`, s.valor, s.data ? `cai dia ${diaCurto(s.data)} · toque para mudar` : 'ainda não caiu · toque aqui quando cair', ` data-salario="${escapeHTML(s.mes)}"`)),
+    c.faltam.length ? linha(`Contas que faltam pagar (${c.faltam.length})`, -somarCampo(c.faltam, 'valor')) : '',
+    c.atrasadas.length ? linha(`Atrasadas de outros meses (${c.atrasadas.length})`, -somarCampo(c.atrasadas, 'valor')) : '',
+    c.dividas.desteMes > 0.009 ? linha('Dívidas para pagar este mês', -c.dividas.desteMes) : '',
+    Math.abs(c.anotadoDepois) > 0.009 ? linha('Já anotado para os próximos dias', c.anotadoDepois) : ''
+  ].filter(Boolean);
+  const falta = c.deveSobrar < -0.009;
+  document.getElementById('contaDoMes').innerHTML = !linhas.length && !falta ? '<p class="nota-conta">🎉 Nenhuma conta para pagar até o fim do mês.</p>'
+    : linhas.join('') + `<div class="separar-linha total"><span>${falta ? 'Preciso vender esse mês<br><small>para dar conta de tudo</small>' : 'Deve sobrar no fim do mês'}</span><strong class="${falta ? 'valor-ruim' : ''}">${formatarMoeda(Math.abs(c.deveSobrar))}</strong></div>`;
+
+  const notas = [], semData = c.dividas.semData;
+  if (base.informada && tenho < -0.009) notas.push('⚠️ Deu negativo: deve ter entrado dinheiro que não foi anotado. Toque em <strong>Acertar</strong> e diga quanto você tem.');
+  if (c.totalReceber > 0.009) notas.push(`Ainda te devem <strong>${formatarMoeda(c.totalReceber)}</strong>. Não entrou nesta conta, porque não dá para saber quando pagam.`);
+  if (semData.length) notas.push(`${semData.length > 1 ? `${semData.length} dívidas` : 'Uma dívida'} sem data para pagar (<strong>${formatarMoeda(somarCampo(semData, 'saldo'))}</strong>) ${semData.length > 1 ? 'ficaram' : 'ficou'} de fora. Se a parcela já está nas suas contas fixas, pode deixar assim.
+      <button type="button" class="fantasma btn-mini" id="btnDizerComoPagar">Dizer como vou pagar</button>`);
+  document.getElementById('notasDaConta').innerHTML = notas.map((n) => `<p class="nota-conta">${n}</p>`).join('');
+}
+document.getElementById('cardDinheiro').addEventListener('click', (ev) => {
+  const salario = ev.target.closest('[data-salario]');
+  if (salario) { abrirModalSalarioMes(salario.dataset.salario); return; }
+  if (!ev.target.closest('#btnDizerComoPagar')) return;
+  const semData = totaisDividasPessoais().semData;
+  if (semData.length === 1) { abrirModalFinanceiro(semData[0].id); return; }
+  document.querySelector('#financasSubAbas [data-subaba-fin="dividas"]').click();
+  document.querySelector('#financasFiltros [data-filtro-fin="devo"]').click();
+  window.scrollTo(0, 0);
+});
+
+function renderContasFixas(contas) {
+  const depois = carregar(CHAVES.contasFixas).filter((c) => !contas.some((l) => l.contaId === c.id)); // começam no mês que vem
+  const daConta = (id, extra) => `<div class="info"${id ? ` data-editar-conta="${escapeHTML(id)}" style="cursor:pointer"` : ''}>${extra}</div>`;
+  const lista = document.getElementById('listaContasFixas');
+  lista.innerHTML = contas.sort((a, b) => a.vence.localeCompare(b.vence)).map((l) => {
+    const falta = -diasDesde(l.vence), dia = Number(l.vence.slice(8));
+    let selo = '';
+    if (!l.pago && l.conta.dia) {
+      if (falta < 0) selo = `<span class="badge atrasado">⚠️ Venceu dia ${dia}</span>`;
+      else if (falta === 0) selo = '<span class="badge atrasado">Vence hoje</span>';
+      else if (falta <= 3) selo = `<span class="badge andamento">Vence em ${falta} dia${falta > 1 ? 's' : ''}</span>`;
+    }
+    const quando = [l.conta ? (l.conta.dia ? `Vence dia ${l.conta.dia}` : 'Sem dia para vencer') : 'Conta excluída', l.pago && `✔ paga dia ${diaCurto(diaPago(l.pago, l.conta))}`].filter(Boolean).join(' · ');
+    return `<div class="item">
+      ${daConta(l.conta && l.contaId, `<strong>${escapeHTML(l.nome)}</strong><small>${quando}</small>${selo ? `<div>${selo}</div>` : ''}`)}
+      <div class="valor-direita" style="${l.pago ? 'color:var(--texto-suave)' : ''}">${formatarMoeda(l.valor)}</div>
+      <button type="button" class="${l.pago ? 'fantasma' : 'primario'} btn-conta" data-pagar-conta="${escapeHTML(l.contaId)}">${l.pago ? '✔ Paga' : 'Paguei'}</button>
+    </div>`;
+  }).join('') + depois.map((c) => `<div class="item">
+      ${daConta(c.id, `<strong>${escapeHTML(c.nome)}</strong><small>${c.dia ? `Vence dia ${c.dia}` : 'Sem dia para vencer'}</small><div><span class="badge colhido">Começa em ${mesFalado(mesSeguinte(mesAtualISO()))}</span></div>`)}
+      <div class="valor-direita" style="color:var(--texto-suave)">${formatarMoeda(c.valor)}</div>
+    </div>`).join('') || '<p class="vazio">Nenhuma conta fixa cadastrada.</p>';
+  lista.querySelectorAll('[data-editar-conta]').forEach((el) => el.addEventListener('click', () => abrirModalContaFixa(el.dataset.editarConta)));
+  lista.querySelectorAll('[data-pagar-conta]').forEach((b) => b.addEventListener('click', () => abrirModalPagarConta(b.dataset.pagarConta, mesAtualISO())));
+}
+
+const COFRINHO_A_VISTA = 3; // a lista inteira empurrava os gastos lá para baixo
+let verTodoCofrinho = false;
+function renderCofrinho() {
+  const movs = carregar(CHAVES.cofrinhoMov).sort((a, b) => b.data.localeCompare(a.data));
+  const mostrar = verTodoCofrinho ? movs : movs.slice(0, COFRINHO_A_VISTA), lista = document.getElementById('listaCofrinho');
+  lista.innerHTML = mostrar.map((m) => `<div class="item" style="cursor:default">
+      <div class="info"><strong>${m.tipo === 'deposito' ? 'Guardado' : 'Retirado'}</strong><small>${new Date(m.data).toLocaleDateString('pt-BR')}${m.obs ? ' · ' + escapeHTML(m.obs) : ''}</small></div>
+      <div class="valor-direita" style="${m.tipo === 'deposito' ? 'color:var(--verde-escuro)' : 'color:var(--vermelho)'}">${m.tipo === 'deposito' ? '+' : '−'} ${formatarMoeda(m.valor)}</div>
+      <button type="button" class="perigo btn-mini" onclick="apagarMovCofrinho('${m.id}')" title="Apagar este movimento">🗑️</button>
+    </div>`).join('') + (movs.length > mostrar.length ? `<button type="button" class="fantasma" id="btnVerTodoCofrinho">Ver todos (${movs.length})</button>` : '') || '<p class="vazio">Nenhuma movimentação ainda.</p>';
+  const verTodos = document.getElementById('btnVerTodoCofrinho');
+  if (verTodos) verTodos.addEventListener('click', () => { verTodoCofrinho = true; renderCofrinho(); });
+}
+
+// Gastos de um mês: todos, para dar para corrigir ou apagar os mais antigos também
+let mesDosGastos = ''; // '' = o mês de hoje
+function renderGastosPessoais() {
+  const mes = mesDosGastos || mesAtualISO();
+  document.getElementById('gastosMes').value = mes;
+  document.getElementById('gastoPessoalMesRotulo').textContent = `Gasto pessoal em ${mesFalado(mes)}`;
+  const gastos = carregar(CHAVES.gastosPessoais).filter((g) => mesDe(g.data) === mes).sort((a, b) => b.data.localeCompare(a.data));
+  document.getElementById('gastoPessoalMesTotal').textContent = formatarMoeda(somarCampo(gastos, 'valor'));
+
+  const porCategoria = {};
+  gastos.forEach((g) => { porCategoria[g.categoria] = (porCategoria[g.categoria] || 0) + g.valor; });
+  document.getElementById('resumoCategoriasGasto').innerHTML = Object.keys(porCategoria).sort((a, b) => porCategoria[b] - porCategoria[a]).map((cat) => `<div class="item">
+      <div class="info"><strong>${escapeHTML(cat)}</strong></div>
+      <div class="valor-direita">${formatarMoeda(porCategoria[cat])}</div>
+    </div>`).join('');
+  document.getElementById('listaGastosPessoais').innerHTML = gastos.map((g) => `<div class="item" onclick="abrirModalGastoPessoal('${g.id}')">
+      <div class="info"><strong>${escapeHTML(g.nome)}</strong><small>${escapeHTML(g.categoria)} · ${formatarDataBR(diaDe(g.data))}</small></div>
+      <div class="valor-direita">${formatarMoeda(g.valor)}</div>
+    </div>`).join('') || `<p class="vazio">Nenhum gasto em ${mesFalado(mes)}. Para ver outro mês, troque ali em cima.</p>`;
+}
+function mostrarGastosDoMes(mes) { mesDosGastos = mes === mesAtualISO() ? '' : mes; }
+document.getElementById('gastosMes').addEventListener('change', (ev) => {
+  mostrarGastosDoMes(ev.target.value);
+  renderGastosPessoais();
+});
 
 // -------------------- PROJEÇÃO: "MÊS TÍPICO" --------------------
 // O que varia de um mês pro outro (horta, serviços, gastos pessoais) usa a média dos
@@ -7463,60 +7849,85 @@ function estimativaMesTipico(cfg, totalContasFixas) {
   return { salario, horta, servicos, gastos, contas: totalContasFixas,
     total: salario + horta.valor + servicos.valor - totalContasFixas - gastos.valor };
 }
-function textoMesTipico(t) {
+function textoMesTipico(t, faltaDesteMes) {
   const m = (v) => Math.round(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
   const total = Math.round(t.total);
   return `📊 Cada mês a projeção ${total >= 0 ? 'soma' : 'tira'} <strong>${m(Math.abs(total))}</strong><br>`
     + `➕ salário ${m(t.salario)} · horta ${m(t.horta.valor)} · serviços ${m(t.servicos.valor)}<br>`
     + `➖ contas fixas ${m(t.contas)} · gastos pessoais ${m(t.gastos.valor)}<br>`
+    + (Math.abs(faltaDesteMes) >= 10 ? `🗓️ Antes disso, o resto de ${mesFalado(mesAtualISO())} ainda ${faltaDesteMes > 0 ? 'soma' : 'tira'} ${m(Math.abs(faltaDesteMes))}<br>` : '')
     + '<span style="font-size:0.74rem">Horta, serviços e gastos = média dos meses que já fecharam (até 3).</span>';
 }
 
-// Dia do vencimento neste mês (conta do dia 31 em mês de 30 dias vence no dia 30)
-function diaVencimentoNoMes(dia) {
-  const h = new Date();
-  const ultimoDia = new Date(h.getFullYear(), h.getMonth() + 1, 0).getDate();
-  return Math.min(Number(dia) || 0, ultimoDia);
-}
-function contasFixasVencidas() {
-  const mes = mesAtualISO();
-  const pagas = carregar(CHAVES.contasFixasPagas).filter((p) => p.mes === mes).map((p) => p.contaId);
-  const diaHoje = new Date().getDate();
-  return carregar(CHAVES.contasFixas).filter((c) => c.dia && !pagas.includes(c.id) && diaVencimentoNoMes(c.dia) <= diaHoje);
-}
+// -------------------- CONTAS FIXAS --------------------
+// "inicio" = primeiro mês em que a conta é paga. "valores" = valores antigos e até que mês valeram.
+// Dia do mês em data completa (conta do dia 31 em mês de 30 dias vence no dia 30)
+function diaNoMes(mes, dia) { return `${mes}-${String(Math.min(Number(dia) || 1, diasNoMes(mes))).padStart(2, '0')}`; }
+function diaCurto(dia) { return formatarDataBR(dia).slice(0, 5); }
+// "dezembro"; se for de outro ano, "dezembro de 2025"
+function mesFalado(mes) { return nomeMes(mes, 'long').replace(` de ${hojeISO().slice(0, 4)}`, ''); }
 // Dia em que o registro foi criado: o id começa com a data da criação (ver gerarId)
 function diaDeCriacao(id) {
   const ms = parseInt(String(id).slice(0, 8), 36);
   return ms > Date.UTC(2020, 0, 1) && ms < Date.now() + 86400000 ? dataLocalISO(new Date(ms)) : '';
 }
-function mesDeCriacao(id) { return diaDeCriacao(id).slice(0, 7); }
-function mesSeguinte(mes) {
+function mesMais(mes, n) {
   const [a, m] = mes.split('-').map(Number);
-  return dataLocalISO(new Date(a, m, 1)).slice(0, 7);
+  return dataLocalISO(new Date(a, m - 1 + n, 1)).slice(0, 7);
 }
-// Contas de meses que já fecharam e que ninguém marcou como paga. Só olha os meses em que a conta
-// já estava cadastrada e em que o "pago" já era usado (quem nunca marcou vê só o mês passado).
-function contasFixasDeMesesPassados() {
+function mesSeguinte(mes) { return mesMais(mes, 1); }
+function valorDaConta(conta, mes) { return Number((valendoEm(conta.valores, mes) || conta).valor) || 0; }
+// Conta de antes da versão 3.26 não diz em que mês começou: vale o mês em que foi cadastrada. Se o dia de vencer já
+// tinha passado quando você cadastrou (e aquele mês não foi marcado como pago), ela começa no mês seguinte.
+function inicioDaConta(conta, marcas) {
+  if (conta.inicio) return conta.inicio;
+  const criada = diaDeCriacao(conta.id), mes = criada.slice(0, 7);
+  if (!criada || !conta.dia || criada <= diaNoMes(mes, conta.dia) || marcas.some((p) => p.contaId === conta.id && p.mes === mes)) return mes;
+  return mesSeguinte(mes);
+}
+// Marcação de "paga" antiga não tem valor nem dia: vale o valor da conta naquele mês e o dia em que foi marcada
+// (marcada depois que o mês fechou: vale o dia do vencimento).
+function valorPago(p, conta) { return p.valor === undefined ? (conta ? valorDaConta(conta, p.mes) : 0) : Number(p.valor) || 0; }
+function diaPago(p, conta) {
+  const marcada = p.data || diaDeCriacao(p.id);
+  return p.data || marcada.slice(0, 7) === p.mes ? marcada : diaNoMes(p.mes, (conta && conta.dia) || 31);
+}
+// Antes de mudar ou excluir uma conta, escreve nas marcações antigas dela o valor, o dia e o nome que valiam
+function completarPagamentos(conta) {
   const marcas = carregar(CHAVES.contasFixasPagas);
+  if (!marcas.some((p) => p.contaId === conta.id)) return;
+  salvar(CHAVES.contasFixasPagas, marcas.map((p) => (p.contaId === conta.id ? { ...p, valor: valorPago(p, conta), data: diaPago(p, conta), nome: conta.nome } : p)));
+}
+// As contas de um mês, pagas ou não, cada uma com o valor que vale naquele mês
+function contasDoMes(mes) {
+  const contas = carregar(CHAVES.contasFixas), marcas = carregar(CHAVES.contasFixasPagas), pagas = new Map(marcas.filter((p) => p.mes === mes).map((p) => [p.contaId, p]));
+  const linhas = contas.filter((c) => pagas.has(c.id) || inicioDaConta(c, marcas) <= mes).map((conta) => {
+    const pago = pagas.get(conta.id);
+    return { contaId: conta.id, conta, nome: conta.nome, mes, vence: diaNoMes(mes, conta.dia || 31), pago, valor: pago ? valorPago(pago, conta) : valorDaConta(conta, mes) };
+  });
+  // Conta excluída depois de paga: o dinheiro saiu do mesmo jeito
+  pagas.forEach((pago, contaId) => {
+    if (!contas.some((c) => c.id === contaId)) linhas.push({ contaId, conta: null, nome: pago.nome || 'Conta excluída', mes, vence: diaPago(pago), pago, valor: valorPago(pago) });
+  });
+  return linhas;
+}
+function contaVenceu(l) { return !!l.conta && !!l.conta.dia && l.vence <= hojeISO(); }
+function contasFixasVencidas() { return contasDoMes(mesAtualISO()).filter((l) => !l.pago && contaVenceu(l)); }
+// Contas de meses que já fecharam e que ninguém marcou como paga. Só olha os meses em que a conta
+// já valia e em que o "pago" já era usado (quem nunca marcou vê só o mês passado). Conta sem dia para
+// vencer só entra nos meses depois que você disse quanto dinheiro tem.
+function contasFixasDeMesesPassados() {
+  const marcas = carregar(CHAVES.contasFixasPagas), base = baseDoDinheiro();
   const pagas = new Set(marcas.map((p) => p.contaId + '|' + p.mes));
-  const inicio = marcas.reduce((menor, p) => (p.mes && p.mes < menor ? p.mes : menor), mesesFechados(1)[0]);
+  const primeiraMarca = marcas.reduce((menor, p) => (p.mes && p.mes < menor ? p.mes : menor), mesesFechados(1)[0]);
   const lista = [];
-  carregar(CHAVES.contasFixas).filter((c) => c.dia).forEach((conta) => {
-    const criada = mesDeCriacao(conta.id);
-    for (let mes = criada > inicio ? criada : inicio; mes < mesAtualISO(); mes = mesSeguinte(mes)) {
-      if (!pagas.has(conta.id + '|' + mes)) lista.push({ conta, mes });
+  carregar(CHAVES.contasFixas).forEach((conta) => {
+    const inicio = inicioDaConta(conta, marcas), desde = conta.dia ? primeiraMarca : base.informada ? base.dia.slice(0, 7) : mesAtualISO();
+    for (let mes = inicio > desde ? inicio : desde; mes < mesAtualISO(); mes = mesSeguinte(mes)) {
+      if (!pagas.has(conta.id + '|' + mes)) lista.push({ contaId: conta.id, conta, nome: conta.nome, mes, vence: diaNoMes(mes, conta.dia || 31), valor: valorDaConta(conta, mes) });
     }
   });
-  return lista.sort((a, b) => a.mes.localeCompare(b.mes) || a.conta.dia - b.conta.dia);
-}
-function marcarAtrasadasComoPagas(itens, pergunta) {
-  if (!itens.length || !confirm(pergunta)) return false;
-  const pagas = carregar(CHAVES.contasFixasPagas);
-  itens.forEach(({ conta, mes }) => pagas.push({ id: gerarId(), contaId: conta.id, mes }));
-  salvar(CHAVES.contasFixasPagas, pagas);
-  renderFinancasRenda();
-  mostrarToast(itens.length === 1 ? 'Conta marcada como paga.' : 'Contas marcadas como pagas.');
-  return true;
+  return lista.sort((a, b) => a.vence.localeCompare(b.vence));
 }
 function renderContasAtrasadas(atrasadas) {
   document.getElementById('contasAtrasadasBox').classList.toggle('hidden', !atrasadas.length);
@@ -7524,22 +7935,25 @@ function renderContasAtrasadas(atrasadas) {
   document.getElementById('listaContasAtrasadas').innerHTML = atrasadas.map((a, i) => `
     <div class="item" style="cursor:default">
       <div class="info">
-        <strong>${escapeHTML(a.conta.nome)}</strong>
-        <div><span class="badge atrasado">⚠️ Venceu dia ${Math.min(Number(a.conta.dia) || 0, diasNoMes(a.mes))} de ${nomeMes(a.mes, 'long')}</span></div>
+        <strong>${escapeHTML(a.nome)}</strong>
+        <div><span class="badge atrasado">⚠️ ${a.conta.dia ? `Venceu dia ${Number(a.vence.slice(8))} de` : 'Conta de'} ${mesFalado(a.mes)}</span></div>
       </div>
-      <div style="display:flex;align-items:center;gap:10px">
-        <div class="valor-direita">${formatarMoeda(a.conta.valor)}</div>
-        <input type="checkbox" data-conta-atrasada="${i}" title="Marcar como paga" aria-label="Marcar ${escapeHTML(a.conta.nome)} de ${nomeMes(a.mes, 'long')} como paga">
-      </div>
+      <div class="valor-direita">${formatarMoeda(a.valor)}</div>
+      <button type="button" class="primario btn-conta" data-conta-atrasada="${i}">Paguei</button>
     </div>`).join('');
-  document.querySelectorAll('[data-conta-atrasada]').forEach((el) => el.addEventListener('click', (ev) => {
-    const a = atrasadas[Number(el.dataset.contaAtrasada)];
-    if (!marcarAtrasadasComoPagas([a], `Marcar "${a.conta.nome}" de ${nomeMes(a.mes, 'long')} como paga?`)) ev.preventDefault();
+  document.querySelectorAll('[data-conta-atrasada]').forEach((b) => b.addEventListener('click', () => {
+    const a = atrasadas[Number(b.dataset.contaAtrasada)];
+    abrirModalPagarConta(a.contaId, a.mes);
   }));
 }
 document.getElementById('btnContasAtrasadasPagas').addEventListener('click', () => {
-  const atrasadas = contasFixasDeMesesPassados();
-  marcarAtrasadasComoPagas(atrasadas, `Marcar as ${atrasadas.length} contas de meses passados como pagas?`);
+  const atrasadas = contasFixasDeMesesPassados(), { base, tenho } = contaDoDinheiro();
+  const sai = somarCampo(atrasadas.filter((a) => a.vence >= base.dia), 'valor');
+  const efeito = !base.informada ? '' : sai > 0.009 ? `\n\nSeu "Tenho hoje" vai de ${formatarMoeda(tenho)} para ${formatarMoeda(tenho - sai)}.` : `\n\nO "Tenho hoje" não muda: elas venceram antes de ${diaCurto(base.dia)}, quando você disse quanto tinha.`;
+  if (!atrasadas.length || !confirm(`Marcar as ${atrasadas.length} contas de meses passados como pagas no dia do vencimento?${efeito}`)) return;
+  salvar(CHAVES.contasFixasPagas, [...carregar(CHAVES.contasFixasPagas), ...atrasadas.map((a) => ({ id: gerarId(), contaId: a.contaId, mes: a.mes, valor: a.valor, data: a.vence, nome: a.nome }))]);
+  renderFinancasRenda();
+  mostrarToast('Contas marcadas como pagas.');
 });
 function atualizarBadgeContas() {
   const el = document.getElementById('badgeContasInicio');
@@ -7548,6 +7962,67 @@ function atualizarBadgeContas() {
   el.textContent = n;
   el.classList.toggle('hidden', n === 0);
 }
+
+// ---- Pagar uma conta (ou corrigir um pagamento): quanto e em que dia, porque o valor sai do "Tenho hoje" ----
+function acharPagamentoDaConta(contaId, mes) { return carregar(CHAVES.contasFixasPagas).find((p) => p.contaId === contaId && p.mes === mes); }
+function abrirModalPagarConta(contaId, mes) {
+  const conta = carregar(CHAVES.contasFixas).find((c) => c.id === contaId), pago = acharPagamentoDaConta(contaId, mes), hoje = hojeISO();
+  if (!conta && !pago) return;
+  const vence = conta && conta.dia ? diaNoMes(mes, conta.dia) : '';
+  prepararEfeito(`conta${contaId}|${mes}`);
+  Object.assign(document.getElementById('modalPagarConta').dataset, { conta: contaId, mes, vence });
+  document.getElementById('tituloModalPagarConta').textContent = pago ? 'Conta paga' : 'Paguei a conta';
+  document.getElementById('pagarContaInfo').textContent = `${conta ? conta.nome : pago.nome}, de ${mesFalado(mes)}.${vence ? ` ${vence < hoje ? 'Venceu' : 'Vence'} dia ${diaCurto(vence)}.` : ''}`;
+  document.getElementById('pagarContaValor').value = (pago ? valorPago(pago, conta) : valorDaConta(conta, mes)).toFixed(2);
+  const data = document.getElementById('pagarContaData');
+  data.max = hoje;
+  // Venceu antes do dia em que a conta do dinheiro começa: pode já ter sido paga lá atrás. Só você sabe o dia.
+  data.value = pago ? diaPago(pago, conta) : vence && vence < contaNaJanela.base.dia ? '' : hoje;
+  document.getElementById('btnPagueiNoVencimento').classList.toggle('hidden', !vence || vence >= hoje);
+  document.getElementById('btnNaoPagueiConta').classList.toggle('hidden', !pago);
+  atualizarPagarConta();
+  document.getElementById('modalPagarConta').classList.remove('hidden');
+}
+function atualizarPagarConta() {
+  const data = document.getElementById('pagarContaData').value, { vence } = document.getElementById('modalPagarConta').dataset;
+  document.getElementById('btnPagueiHoje').classList.toggle('active', data === hojeISO());
+  document.getElementById('btnPagueiNoVencimento').classList.toggle('active', !!data && data === vence);
+  mostrarEfeito('pagarContaEfeito', -(parseFloat(document.getElementById('pagarContaValor').value) || 0), data);
+  if (data) return;
+  document.getElementById('pagarContaEfeito').classList.remove('hidden');
+  document.getElementById('pagarContaEfeito').textContent = 'Em que dia você pagou? Toque num botão ou escolha o dia.';
+}
+['pagarContaValor', 'pagarContaData'].forEach((id) => document.getElementById(id).addEventListener('input', atualizarPagarConta));
+[['btnPagueiHoje', () => hojeISO()], ['btnPagueiNoVencimento', () => document.getElementById('modalPagarConta').dataset.vence]].forEach(([id, dia]) => document.getElementById(id).addEventListener('click', () => {
+  document.getElementById('pagarContaData').value = dia();
+  atualizarPagarConta();
+}));
+document.getElementById('btnCancelarPagarConta').addEventListener('click', () => document.getElementById('modalPagarConta').classList.add('hidden'));
+document.getElementById('btnSalvarPagarConta').addEventListener('click', () => {
+  const { conta: contaId, mes } = document.getElementById('modalPagarConta').dataset, valor = parseFloat(document.getElementById('pagarContaValor').value), data = document.getElementById('pagarContaData').value;
+  if (!valor || valor <= 0) { mostrarToast('Informe um valor válido.'); return; }
+  if (!data) { mostrarToast('Diga em que dia você pagou.'); return; }
+  if (data > hojeISO()) { mostrarToast('A data não pode ser depois de hoje.'); return; }
+  const conta = carregar(CHAVES.contasFixas).find((c) => c.id === contaId), antes = acharPagamentoDaConta(contaId, mes);
+  const pagamento = { ...antes, id: antes ? antes.id : gerarId(), contaId, mes, valor, data, nome: conta ? conta.nome : antes.nome };
+  salvar(CHAVES.contasFixasPagas, [...carregar(CHAVES.contasFixasPagas).filter((p) => p.contaId !== contaId || p.mes !== mes), pagamento]);
+  document.getElementById('modalPagarConta').classList.add('hidden');
+  renderFinancasRenda();
+  avisarDinheiro('Conta paga.', data);
+});
+document.getElementById('btnNaoPagueiConta').addEventListener('click', () => {
+  const { conta: contaId, mes } = document.getElementById('modalPagarConta').dataset, marcas = carregar(CHAVES.contasFixasPagas);
+  const contas = carregar(CHAVES.contasFixas), conta = contas.find((c) => c.id === contaId);
+  if (!conta && !confirm('Esta conta já foi excluída. Apagar o pagamento dela também?')) return;
+  if (conta && !conta.inicio) { // conta antiga: guarda que ela já valia neste mês, senão some daqui sem a marcação
+    conta.inicio = inicioDaConta(conta, marcas);
+    salvar(CHAVES.contasFixas, contas);
+  }
+  salvar(CHAVES.contasFixasPagas, marcas.filter((p) => p.contaId !== contaId || p.mes !== mes));
+  document.getElementById('modalPagarConta').classList.add('hidden');
+  renderFinancasRenda();
+  mostrarToast('Pronto: a conta voltou a ficar sem pagar.');
+});
 function apagarMovCofrinho(id) {
   const movs = carregar(CHAVES.cofrinhoMov);
   const mov = movs.find((m) => m.id === id);
@@ -7561,18 +8036,68 @@ function apagarMovCofrinho(id) {
   mostrarToast('Movimento apagado.');
 }
 
-function toggleContaFixaPaga(contaId) {
-  const mesAtual = mesAtualISO();
-  let pagas = carregar(CHAVES.contasFixasPagas);
-  const existente = pagas.find((p) => p.contaId === contaId && p.mes === mesAtual);
-  if (existente) {
-    pagas = pagas.filter((p) => p !== existente);
-  } else {
-    pagas.push({ id: gerarId(), contaId, mes: mesAtual });
-  }
-  salvar(CHAVES.contasFixasPagas, pagas);
-  renderFinancasRenda();
+// --- Quanto dinheiro eu tenho (ponto de partida da conta) ---
+function abrirModalSaldo() {
+  const { base, tenho } = contaDoDinheiro(), cofrinho = saldoCofrinho(), salario = salarioDoMes(mesAtualISO(), carregarConfigPessoal());
+  document.getElementById('saldoExplicacao').textContent = `Some o que está no banco, na carteira e em casa. Não conte o cofrinho${cofrinho > 0.009 ? ` (${formatarMoeda(cofrinho)})` : ''}: ele fica separado.`;
+  document.getElementById('saldoValor').value = '';
+  document.getElementById('saldoSalarioWrap').classList.toggle('hidden', !(salario.valor > 0));
+  document.getElementById('saldoSalarioPergunta').textContent = `O salário de ${mesFalado(salario.mes)} (${formatarMoeda(salario.valor)}) já caiu?`;
+  marcarEscolha('saldoSalario', salarioCaiu(salario) ? 'sim' : 'nao');
+  document.getElementById('saldoDica').textContent = base.informada
+    ? `Pela conta do app você teria ${formatarMoeda(tenho)}. Se tem outro valor, pode ser algo que não foi anotado: digite o certo e a conta segue dele.`
+    : 'Daqui pra frente é só anotar o que entra e o que sai. Se um dia não bater, toque em "Acertar" e diga de novo.';
+  document.getElementById('modalSaldo').classList.remove('hidden');
 }
+document.getElementById('btnDizerSaldo').addEventListener('click', abrirModalSaldo);
+document.getElementById('btnAcertarSaldo').addEventListener('click', abrirModalSaldo);
+document.getElementById('btnCancelarSaldo').addEventListener('click', () => document.getElementById('modalSaldo').classList.add('hidden'));
+document.getElementById('btnSalvarSaldo').addEventListener('click', () => {
+  const valor = parseFloat(document.getElementById('saldoValor').value), hoje = hojeISO(), { base, tenho } = contaDoDinheiro();
+  if (!Number.isFinite(valor)) { mostrarToast('Digite quanto você tem. Se não tem nada, digite 0.', 3500); return; }
+  let cfg = carregarConfigPessoal();
+  const salario = salarioDoMes(mesAtualISO(), cfg), jaCaiu = escolhaFeita('saldoSalario') === 'sim';
+  if (salario.valor > 0 && jaCaiu !== salarioCaiu(salario)) cfg = anotarSalario(cfg, { mes: salario.mes, valor: salario.valor, data: jaCaiu ? hoje : '' });
+  // O que já está anotado hoje já está dentro desse valor. Daqui pra frente, só conta o que for novo.
+  const jaContados = movimentosDoDinheiro(hoje, cfg).filter((m) => m.dia === hoje).map((m) => m.chave);
+  salvarConfigPessoal({ ...cfg, saldo: { valor, dia: hoje, quando: new Date().toISOString(), jaContados } });
+  document.getElementById('modalSaldo').classList.add('hidden');
+  renderFinancasRenda();
+  const diferenca = arred(valor - tenho, 2);
+  mostrarToast(!base.informada ? 'Pronto! Daqui pra frente o app faz essa conta sozinho.' : !diferenca ? 'Bateu certinho! 👏'
+    : `Acertado. Tinha ${formatarMoeda(Math.abs(diferenca))} a ${diferenca < 0 ? 'menos' : 'mais'} do que estava anotado.`, 3500);
+});
+
+// --- Salário de um mês: caiu noutro dia, com outro valor ou ainda não caiu ---
+function abrirModalSalarioMes(mes) {
+  const salario = salarioDoMes(mes, carregarConfigPessoal()), hoje = hojeISO(), data = document.getElementById('salarioMesData');
+  prepararEfeito('salario' + mes);
+  document.getElementById('modalSalarioMes').dataset.mes = mes;
+  document.getElementById('tituloModalSalarioMes').textContent = `Salário de ${mesFalado(mes)}`;
+  document.getElementById('salarioMesValor').value = salario.valor || '';
+  data.max = hoje;
+  data.value = salarioCaiu(salario) ? salario.data : hoje;
+  mostrarEfeitoSalario();
+  document.getElementById('modalSalarioMes').classList.remove('hidden');
+}
+function mostrarEfeitoSalario() {
+  mostrarEfeito('salarioMesEfeito', parseFloat(document.getElementById('salarioMesValor').value) || 0, document.getElementById('salarioMesData').value);
+}
+['salarioMesValor', 'salarioMesData'].forEach((id) => document.getElementById(id).addEventListener('input', mostrarEfeitoSalario));
+function salvarSalarioMes(caiu) {
+  const { mes } = document.getElementById('modalSalarioMes').dataset, cfg = carregarConfigPessoal(), hoje = hojeISO();
+  const valor = parseFloat(document.getElementById('salarioMesValor').value) || 0, previsto = salarioDoMes(mes, { ...cfg, salarios: [] }).data;
+  const data = caiu ? document.getElementById('salarioMesData').value || hoje : previsto > hoje ? previsto : '';
+  if (valor < 0) { mostrarToast('Informe um valor válido.'); return; }
+  if (caiu && data > hoje) { mostrarToast('A data não pode ser depois de hoje.'); return; }
+  salvarConfigPessoal(anotarSalario(cfg, { mes, valor, data }));
+  document.getElementById('modalSalarioMes').classList.add('hidden');
+  renderFinancasRenda();
+  if (caiu) avisarDinheiro('Salário anotado.', data); else mostrarToast(data ? `Certo. Ele entra na conta no dia ${diaCurto(data)}.` : 'Certo. Quando cair, toque nele e diga o dia.', 3500);
+}
+document.getElementById('btnSalarioCaiu').addEventListener('click', () => salvarSalarioMes(true));
+document.getElementById('btnSalarioNaoCaiu').addEventListener('click', () => salvarSalarioMes(false));
+document.getElementById('btnCancelarSalarioMes').addEventListener('click', () => document.getElementById('modalSalarioMes').classList.add('hidden'));
 
 // --- Configuração pessoal (salário e metas) ---
 document.getElementById('btnConfigPessoal').addEventListener('click', () => {
@@ -7586,66 +8111,99 @@ document.getElementById('btnConfigPessoal').addEventListener('click', () => {
 });
 document.getElementById('btnCancelarConfigPessoal').addEventListener('click', () => document.getElementById('modalConfigPessoal').classList.add('hidden'));
 document.getElementById('btnSalvarConfigPessoal').addEventListener('click', () => {
-  salvarConfigPessoal({
-    ...carregarConfigPessoal(), // mantém os dados dos documentos (nome da horta etc.)
+  const antes = carregarConfigPessoal(), dia = parseInt(document.getElementById('cfgDiaRecebimento').value) || 0;
+  const mudou = trocarSalario({
+    ...antes, // mantém os dados dos documentos (nome da horta etc.) e o dinheiro que você disse ter
     salario: parseFloat(document.getElementById('cfgSalario').value) || 0,
-    diaRecebimento: parseInt(document.getElementById('cfgDiaRecebimento').value) || 0,
+    diaRecebimento: Math.min(31, Math.max(0, dia)),
     percentualReserva: parseFloat(document.getElementById('cfgPercentualReserva').value) || 0,
     metaValor: parseFloat(document.getElementById('cfgMetaValor').value) || 0,
     metaDescricao: document.getElementById('cfgMetaDescricao').value.trim()
-  });
+  }, antes);
+  salvarConfigPessoal(mudou.cfg);
   document.getElementById('modalConfigPessoal').classList.add('hidden');
   renderFinancasRenda();
   mostrarToast('Configuração salva.');
+  if (mudou.conferir) abrirModalSalarioMes(mesAtualISO());
 });
+// Salário ou dia novo: os meses que já passaram continuam com o de antes. Se o deste mês já caiu, fica como caiu,
+// e "conferir" pede para abrir a janela dele, porque pode já ter vindo com o valor novo.
+function trocarSalario(novo, antes) {
+  const valorAntes = Number(antes.salario) || 0, diaAntes = Number(antes.diaRecebimento) || 0;
+  if (novo.salario === valorAntes && novo.diaRecebimento === diaAntes) return { cfg: novo, conferir: false };
+  const mes = mesAtualISO(), era = salarioDoMes(mes, antes), tinhaCaido = era.valor > 0 && salarioCaiu(era);
+  let cfg = { ...novo, salarioAntes: guardarAntigo(antes.salarioAntes, { ate: mesesFechados(1)[0], valor: valorAntes, dia: diaAntes }) };
+  if (era.automatico && tinhaCaido) cfg = anotarSalario(cfg, { mes, valor: era.valor, data: era.data });
+  else if (!era.automatico && !tinhaCaido && era.valor === valorAntes) cfg = anotarSalario(cfg, { ...era, valor: novo.salario }); // atrasou: quando cair, já vem com o novo
+  const agora = salarioDoMes(mes, cfg);
+  return { cfg, conferir: agora.valor > 0 && salarioCaiu(agora) && agora.data >= baseDoDinheiro(cfg).dia };
+}
 
 // --- Contas fixas ---
 function abrirModalContaFixa(id) {
-  document.getElementById('contaFixaId').value = id || '';
-  document.getElementById('btnExcluirContaFixa').classList.toggle('hidden', !id);
-  if (id) {
-    const c = carregar(CHAVES.contasFixas).find((x) => x.id === id);
-    document.getElementById('tituloModalContaFixa').textContent = 'Editar conta fixa';
-    document.getElementById('contaFixaNome').value = c.nome;
-    document.getElementById('contaFixaValor').value = c.valor;
-    document.getElementById('contaFixaDia').value = c.dia || '';
-  } else {
-    document.getElementById('tituloModalContaFixa').textContent = 'Nova conta fixa';
-    document.getElementById('contaFixaNome').value = '';
-    document.getElementById('contaFixaValor').value = '';
-    document.getElementById('contaFixaDia').value = '';
-  }
+  const c = carregar(CHAVES.contasFixas).find((x) => x.id === id), marcas = carregar(CHAVES.contasFixasPagas);
+  document.getElementById('contaFixaId').value = c ? c.id : '';
+  document.getElementById('btnExcluirContaFixa').classList.toggle('hidden', !c);
+  document.getElementById('tituloModalContaFixa').textContent = c ? 'Editar conta fixa' : 'Nova conta fixa';
+  document.getElementById('contaFixaNome').value = c ? c.nome : '';
+  document.getElementById('contaFixaValor').value = c ? c.valor : '';
+  document.getElementById('contaFixaDia').value = (c && c.dia) || '';
+  // Só pergunta quando começa enquanto ela ainda não teve nenhum mês fechado nem pago
+  const mes = mesAtualISO(), proximo = mesSeguinte(mes), inicio = c ? inicioDaConta(c, marcas) : mes, escolha = document.getElementById('contaFixaInicio');
+  escolha.innerHTML = `<option value="${mes}">Este mês (${mesFalado(mes)})</option><option value="${proximo}">Mês que vem (${mesFalado(proximo)})</option>`;
+  escolha.value = inicio > mes ? proximo : mes;
+  escolha.dataset.escolhido = c ? 'sim' : '';
+  document.getElementById('contaFixaInicioWrap').classList.toggle('hidden', !!c && (inicio < mes || marcas.some((p) => p.contaId === c.id)));
   document.getElementById('modalContaFixa').classList.remove('hidden');
 }
+// Conta nova com o dia já passado: quase sempre a deste mês já foi paga, então começa no mês que vem (dá para trocar)
+document.getElementById('contaFixaDia').addEventListener('input', () => {
+  const escolha = document.getElementById('contaFixaInicio'), dia = parseInt(document.getElementById('contaFixaDia').value), mes = mesAtualISO();
+  if (!escolha.dataset.escolhido) escolha.value = dia > 0 && diaNoMes(mes, dia) < hojeISO() ? mesSeguinte(mes) : mes;
+});
+document.getElementById('contaFixaInicio').addEventListener('change', (ev) => { ev.target.dataset.escolhido = 'sim'; });
 document.getElementById('btnNovaContaFixa').addEventListener('click', () => abrirModalContaFixa());
 document.getElementById('btnCancelarContaFixa').addEventListener('click', () => document.getElementById('modalContaFixa').classList.add('hidden'));
 
 document.getElementById('btnSalvarContaFixa').addEventListener('click', () => {
   const nome = document.getElementById('contaFixaNome').value.trim();
-  const valor = parseFloat(document.getElementById('contaFixaValor').value);
+  const valor = parseFloat(document.getElementById('contaFixaValor').value), dia = parseInt(document.getElementById('contaFixaDia').value);
   if (!nome) { mostrarToast('Informe a descrição.'); return; }
   if (!valor || valor <= 0) { mostrarToast('Informe um valor válido.'); return; }
-  const idExistente = document.getElementById('contaFixaId').value;
-  const contas = carregar(CHAVES.contasFixas);
+  const idExistente = document.getElementById('contaFixaId').value, mes = mesAtualISO();
+  const contas = carregar(CHAVES.contasFixas), idx = contas.findIndex((c) => c.id === idExistente), antes = contas[idx];
+  const perguntou = !document.getElementById('contaFixaInicioWrap').classList.contains('hidden');
   const conta = {
+    ...antes,
     id: idExistente || gerarId(),
     nome,
     valor,
-    dia: parseInt(document.getElementById('contaFixaDia').value) || null
+    dia: dia > 0 ? Math.min(dia, 31) : null,
+    inicio: perguntou ? document.getElementById('contaFixaInicio').value : inicioDaConta(antes, carregar(CHAVES.contasFixasPagas))
   };
-  const idx = contas.findIndex((c) => c.id === conta.id);
+  // Valor novo vale deste mês em diante (se este já foi pago, do mês que vem). O que passou fica com o valor de antes.
+  const mudouValor = !!antes && antes.valor !== valor, temPassado = mudouValor && conta.inicio < mes;
+  if (mudouValor) completarPagamentos(antes);
+  if (temPassado) conta.valores = guardarAntigo(antes.valores, { ate: mesesFechados(1)[0], valor: antes.valor });
   if (idx >= 0) contas[idx] = conta; else contas.push(conta);
   salvar(CHAVES.contasFixas, contas);
   document.getElementById('modalContaFixa').classList.add('hidden');
   renderFinancasRenda();
-  mostrarToast('Conta fixa salva.');
+  mostrarToast(temPassado ? `Valor novo salvo. Os meses que já passaram continuam com ${formatarMoeda(antes.valor)}.`
+    : !antes && conta.inicio > mes ? `Conta fixa salva. Ela começa em ${mesFalado(conta.inicio)}.` : 'Conta fixa salva.', temPassado || !antes ? 3500 : 2400);
 });
 
 document.getElementById('btnExcluirContaFixa').addEventListener('click', () => {
-  const id = document.getElementById('contaFixaId').value;
-  if (!confirm('Excluir esta conta fixa?')) return;
+  const id = document.getElementById('contaFixaId').value, mes = mesAtualISO(), conta = carregar(CHAVES.contasFixas).find((c) => c.id === id);
+  if (!conta) return;
+  const paga = contasDoMes(mes).find((l) => l.contaId === id && l.pago), devendo = contasFixasDeMesesPassados().filter((a) => a.contaId === id);
+  if (!confirm([
+    `Excluir a conta "${conta.nome}"? Ela não aparece mais nos próximos meses.`,
+    paga && `Os ${formatarMoeda(paga.valor)} que você já pagou em ${mesFalado(mes)} continuam contados.`,
+    devendo.length && `ATENÇÃO: ela está sem pagar em ${devendo.map((a) => mesFalado(a.mes)).join(', ')}. Se você ainda deve, anote em Dívidas.`
+  ].filter(Boolean).join('\n\n'))) return;
+  completarPagamentos(conta); // o que já foi pago fica: esse dinheiro saiu mesmo
   salvar(CHAVES.contasFixas, carregar(CHAVES.contasFixas).filter((c) => c.id !== id));
-  salvar(CHAVES.contasFixasPagas, carregar(CHAVES.contasFixasPagas).filter((p) => p.contaId !== id));
   document.getElementById('modalContaFixa').classList.add('hidden');
   renderFinancasRenda();
   mostrarToast('Conta fixa excluída.');
@@ -7673,7 +8231,7 @@ document.getElementById('btnSalvarCofrinhoMov').addEventListener('click', () => 
   salvar(CHAVES.cofrinhoMov, movs);
   document.getElementById('modalCofrinhoMov').classList.add('hidden');
   renderFinancasRenda();
-  mostrarToast(tipo === 'deposito' ? 'Guardado no cofrinho.' : 'Retirado do cofrinho.');
+  avisarDinheiro(tipo === 'deposito' ? 'Guardado no cofrinho.' : 'Retirado do cofrinho.', hojeISO());
 });
 
 // --- Gastos pessoais (por categoria) ---
@@ -7702,7 +8260,7 @@ function abrirModalGastoPessoal(id) {
   }
   document.getElementById('modalGastoPessoal').classList.remove('hidden');
 }
-document.getElementById('btnNovoGastoPessoal').addEventListener('click', () => abrirModalGastoPessoal());
+['btnNovoGastoPessoal', 'btnNovoGastoTopo'].forEach((id) => document.getElementById(id).addEventListener('click', () => abrirModalGastoPessoal()));
 document.getElementById('btnCancelarGastoPessoal').addEventListener('click', () => document.getElementById('modalGastoPessoal').classList.add('hidden'));
 
 document.getElementById('btnSalvarGastoPessoal').addEventListener('click', () => {
@@ -7723,8 +8281,9 @@ document.getElementById('btnSalvarGastoPessoal').addEventListener('click', () =>
   if (idx >= 0) gastos[idx] = gasto; else gastos.push(gasto);
   salvar(CHAVES.gastosPessoais, gastos);
   document.getElementById('modalGastoPessoal').classList.add('hidden');
+  mostrarGastosDoMes(gasto.data.slice(0, 7)); // a lista mostra o mês do gasto que você acabou de salvar
   renderFinancasRenda();
-  mostrarToast('Gasto salvo.');
+  avisarDinheiro('Gasto salvo.', gasto.data);
 });
 
 document.getElementById('btnExcluirGastoPessoal').addEventListener('click', () => {
@@ -7838,7 +8397,7 @@ document.getElementById('btnGerarRelatorioPdf').addEventListener('click', async 
   doc.text(`Lucro dos serviços: ${formatarMoeda(totalServicos - totalMaterial)}`, 14, y); y += 7;
   doc.text(`A receber de serviços (fiado): ${formatarMoeda(totalFiadoServicos())}`, 14, y); y += 14;
 
-  const contasMes = carregar(CHAVES.contasFixas).reduce((t, c) => t + c.valor, 0);
+  const contasMes = somarCampo(contasDoMes(inicioMes), 'valor');
   const gastosPessoaisMes = carregar(CHAVES.gastosPessoais).filter((g) => (g.data || '').slice(0, 7) === inicioMes).reduce((t, g) => t + g.valor, 0);
   doc.setFontSize(13);
   doc.text('Finanças pessoais', 14, y);
@@ -11460,7 +12019,7 @@ Responda APENAS com um JSON válido, sem texto antes ou depois, no formato:
   {"tipo":"venda","produtoNome":"...","quantidade":1,"clienteNome":"...","formaPagamento":"Dinheiro","entrega":"AAAA-MM-DD"},
   {"tipo":"gasto","descricao":"...","valor":0,"categoria":"Outros"},
   {"tipo":"tarefa","titulo":"...","dataPrevista":"AAAA-MM-DD"},
-  {"tipo":"financeiro","subtipo":"devo","nome":"...","valor":0},
+  {"tipo":"financeiro","subtipo":"devo","nome":"...","valor":0,"dinheiro":false},
   {"tipo":"cliente","nome":"...","telefone":"..."},
   {"tipo":"produto","nome":"...","preco":0,"estoqueInicial":0,"cultura":"..."},
   {"tipo":"concluir_tarefa","titulo":"..."},
@@ -11475,7 +12034,7 @@ Use "tipo":"resposta" para perguntas ou quando não entender o comando. Campos o
 - "gasto": gasto da HORTA (sementes, adubo, solução nutritiva, substrato, embalagens, energia/água da horta...). categoria: Sementes/Mudas, Nutrientes/Solução, Substrato, Energia/Água, Embalagens, Equipamentos ou Outros.
 - "gasto_pessoal": gasto pessoal ou da casa (mercado, gasolina, remédio, roupa, lazer...). categoria: Alimentação, Transporte, Saúde, Educação, Lazer, Casa, Vestuário ou Outros.
 - "tarefa": cria uma tarefa nova a fazer.
-- "financeiro": registro pessoal de dívida/a receber. subtipo pode ser "devo" ou "receber".
+- "financeiro": registro pessoal de dívida/a receber. subtipo pode ser "devo" ou "receber". dinheiro é true só quando falarem que o dinheiro passou de uma mão para a outra ("peguei 300 emprestado com o João", "emprestei 200 para a Maria"); compra, conta ou serviço que ficou para pagar depois ("devo 50 na farmácia", "o Pedro me deve o conserto") é false.
 - "cliente": cadastra um cliente novo (use quando o comando for só "cadastrar/criar cliente X", não durante uma venda).
 - "produto": cadastra um produto novo no estoque, com preço de venda e estoque inicial (0 se não informado).
 - "concluir_tarefa": marca uma tarefa existente como concluída, pelo título mais parecido.
@@ -11672,9 +12231,9 @@ function aplicarAcoesVoz(acoes, falado = '') {
       } else if (acao.tipo === 'financeiro') {
         const valor = Number(acao.valor) || 0;
         if (!acao.nome || valor <= 0) { linhas.push('❌ Registro financeiro incompleto.'); return; }
-        const registro = { id: gerarId(), tipo: acao.subtipo === 'receber' ? 'receber' : 'devo', nome: acao.nome, valorTotal: valor, data: hojeISO(), obs: 'Registrado por comando de voz' };
+        const registro = { id: gerarId(), tipo: acao.subtipo === 'receber' ? 'receber' : 'devo', nome: acao.nome, valorTotal: valor, data: hojeISO(), obs: 'Registrado por comando de voz', dinheiro: acao.dinheiro === true };
         const financeiros = carregar(CHAVES.financeiros); financeiros.push(registro); salvar(CHAVES.financeiros, financeiros);
-        linhas.push(`✅ ${registro.tipo === 'devo' ? 'Você deve' : 'A receber de'} ${registro.nome} — ${formatarMoeda(valor)}`);
+        linhas.push(`✅ ${registro.tipo === 'devo' ? 'Você deve' : 'A receber de'} ${registro.nome} — ${formatarMoeda(valor)}${!registro.dinheiro ? '' : registro.tipo === 'devo' ? '. Contei que o dinheiro entrou na sua mão' : '. Contei que o dinheiro saiu da sua mão'}`);
 
       } else if (acao.tipo === 'cliente') {
         if (!acao.nome) { linhas.push('❌ Nome do cliente não informado.'); return; }
