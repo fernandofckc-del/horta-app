@@ -407,6 +407,30 @@
   .acoes-item { flex-basis: 100%; display: flex; gap: 8px; }
   .acoes-item button { flex: 1; padding: 8px 10px; font-size: 0.82rem; }
   .acoes-fixo button { width: auto; padding: 7px 10px; font-size: 0.8rem; }
+  .plano-corpo { flex-basis: 100%; font-size: 0.86rem; line-height: 1.45; }
+  .plano-corpo p { margin: 0 0 9px; }
+  .plano-corpo small { display: block; margin-top: 7px; font-size: 0.78rem; line-height: 1.4; color: var(--texto-suave); }
+  .plano-corpo small.plano-numeros { margin: -6px 0 8px; }
+  .plano-corpo small.aviso-atraso { color: var(--vermelho); font-weight: 600; }
+  [data-tema="escuro"] .plano-corpo small.aviso-atraso { color: #f87171; }
+  #planoEmDiaLista { gap: 0; }
+  #planoEmDiaLista .item { background: none; box-shadow: none; border-radius: 0; border-top: 1px solid var(--borda); padding: 12px 0; }
+  .plano-pergunta { margin-top: 10px; padding: 9px 10px; border: 1px dashed var(--borda); border-radius: 10px; font-size: 0.82rem; }
+  .plano-pergunta div { display: flex; gap: 6px; margin-top: 7px; }
+  .plano-pergunta button { flex: 1; min-height: 34px; padding: 0 4px; }
+  .semanas-plano { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+  .semanas-plano div { border: 1px solid transparent; border-radius: 7px; padding: 4px 0; text-align: center; min-width: 0; line-height: 1.3; }
+  .semanas-plano b { display: block; font-size: 0.84rem; }
+  .semanas-plano span { display: block; font-size: 0.6rem; }
+  .semanas-plano .tem, .semanas-legenda .tem { background: #dcfce7; color: #166534; }
+  .semanas-plano .pouco, .semanas-legenda .pouco { background: #fef3c7; color: #92400e; }
+  .semanas-plano .falta, .semanas-legenda .falta { background: #fee2e2; color: #b91c1c; }
+  .semanas-plano .semear, .semanas-legenda .semear { background: var(--bg); border: 1px dashed var(--borda); color: var(--texto-suave); }
+  .semanas-legenda { font-size: 0.76rem; color: var(--texto-suave); line-height: 1.9; margin: 12px 0; }
+  .semanas-legenda span { border-radius: 6px; padding: 2px 7px; white-space: nowrap; }
+  .plano-fora { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--texto-suave); margin-bottom: 20px; }
+  .campos-dois { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+  .campos-dois label { justify-content: space-between; min-width: 0; }
   .titulo-com-botao { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
   [data-tema="escuro"] ::-webkit-calendar-picker-indicator { filter: invert(1); }
   .conta-fiado { background: var(--bg); border-radius: 12px; padding: 12px; margin: 12px 0; }
@@ -434,7 +458,7 @@
 <body class="tela-inicio-ativa">
 
 <header>
-  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.24.0</span></h1>
+  <h1>🌱 Controle da Horta <span id="appVersaoTag" style="font-size:0.62rem;font-weight:400;opacity:0.75;vertical-align:middle;background:rgba(255,255,255,0.18);padding:2px 6px;border-radius:6px;margin-left:4px">v3.25.0</span></h1>
   <div style="display:flex;gap:8px">
     <button id="btnComandoVoz">🎤</button>
     <button id="btnTema">🌙</button>
@@ -465,6 +489,7 @@
         </button>
         <button class="icone-item" data-ir="plantio">
           <span class="icone-app cor-plantio">📅</span><span class="icone-legenda">Plantio</span>
+          <span class="badge-icone hidden" id="badgePlantioInicio" title="Culturas para semear hoje">0</span>
         </button>
         <button class="icone-item" data-ir="tarefas">
           <span class="icone-app cor-tarefas">📋</span><span class="icone-legenda">Tarefas</span>
@@ -670,8 +695,28 @@
 <!-- ===================== PLANTIO ===================== -->
 <main id="tab-plantio">
   <button type="button" class="fantasma btn-voltar-inicio" onclick="irParaAba('inicio')" style="width:auto;margin-bottom:12px">← Início</button>
-  <button type="button" class="fantasma" id="btnMapaHorta" style="width:100%;margin-bottom:10px">🗺️ Mapa da Horta</button>
   <button class="primario" id="btnNovoPlantio" style="width:100%;margin-bottom:12px">+ Novo plantio</button>
+  <div class="escolha-dupla" id="plantioPaineis">
+    <button type="button" class="fantasma active" data-painel="plano">🌱 Plano<span class="badge-novos hidden" id="badgeSemear" title="Culturas para semear hoje">0</span></button>
+    <button type="button" class="fantasma" data-painel="lista">📋 Plantios<span class="badge-novos hidden" id="badgeProntosPlantio" title="Prontos para colher">0</span></button>
+  </div>
+
+  <!-- ---- PAINEL: O QUE SEMEAR ---- -->
+  <div id="painelPlano">
+    <p class="sub-titulo" style="margin-top:0">Quanto e quando semear para não faltar, pelas suas vendas, pelas perdas e pelo que já está plantado.</p>
+    <div class="lista" id="planoAgora"></div>
+    <details class="config-catalogo hidden" id="planoEmDia" style="margin-top:12px">
+      <summary id="planoEmDiaTitulo"></summary>
+      <div class="lista" id="planoEmDiaLista" style="padding-bottom:12px"></div>
+    </details>
+    <p class="semanas-legenda hidden" id="planoLegenda">Cada quadrinho é uma semana e mostra quanto vai ter para vender: <span class="tem">tem</span> <span class="pouco">pouco</span> <span class="falta">falta</span> <span class="semear">🌱 depende de semear</span></p>
+    <p class="dica-box hidden" id="planoSemConta"></p>
+    <div class="plano-fora" id="planoFora"></div>
+  </div>
+
+  <!-- ---- PAINEL: PLANTIOS ---- -->
+  <div id="painelPlantios" class="hidden">
+  <button type="button" class="fantasma" id="btnMapaHorta" style="width:100%;margin-bottom:12px">🗺️ Mapa da Horta</button>
   <div class="toolbar toolbar-secondary" id="plantioFiltros" style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
     <button type="button" class="fantasma active" data-filtro="todos">Todos</button>
     <button type="button" class="fantasma" data-filtro="andamento">Em andamento</button>
@@ -691,14 +736,7 @@
   <canvas id="graficoDesempenhoCultura" style="width:100%;height:190px;display:block;background:var(--card);border-radius:14px;box-shadow:0 1px 5px rgba(0,0,0,0.04)"></canvas>
   <div id="legendaDesempenho" style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.76rem;color:var(--texto-suave);margin:8px 0 16px"></div>
   <div class="lista" id="rankingCulturas" style="margin-bottom:20px"></div>
-
-  <h2 class="titulo">🌱 Quanto plantar por semana</h2>
-  <p class="sub-titulo">Pelas vendas das últimas 8 semanas e pelas perdas que você registrou. Conta 1 muda para cada pé ou maço vendido.</p>
-  <div class="lista" id="listaSugestaoPlantio" style="margin-bottom:20px"></div>
-
-  <h2 class="titulo">Previsão de colheita x vendas</h2>
-  <p style="font-size:0.78rem;color:var(--texto-suave);margin-top:-6px">Compara o que está a caminho de colher com a média de vendas recente de cada cultura.</p>
-  <div class="lista" id="listaPrevisaoColheita" style="margin-bottom:20px"></div>
+  </div>
 </main>
 
 <!-- ===================== TAREFAS (delegar atividades) ===================== -->
@@ -1458,19 +1496,22 @@
     <input type="hidden" id="plantioId">
     <p class="dica-box hidden" id="plantioSituacao" style="margin-top:-4px"></p>
     <label>Cultura / variedade
-      <input type="text" id="plantioCultura" placeholder="Ex: Alface crespa, rúcula...">
+      <input type="text" id="plantioCultura" list="listCulturasPlantio" placeholder="Ex: Alface crespa, rúcula...">
+      <datalist id="listCulturasPlantio"></datalist>
     </label>
     <div class="linha">
-      <label>Data do plantio
+      <label>Dia em que semeou
         <input type="date" id="plantioDataPlantio">
       </label>
-      <label>Ciclo (dias até colher)
+      <label>Dias até colher
         <input type="number" min="1" id="plantioDiasCiclo" placeholder="Ex: 35">
       </label>
     </div>
-    <label>Quantidade (nº de mudas/vasos)
-      <input type="number" min="0" id="plantioQuantidade">
-    </label>
+    <div class="campos-dois">
+      <label>Bandejas<input type="number" min="0" step="any" inputmode="decimal" id="plantioBandejas" placeholder="Ex: 1"></label>
+      <label>Células (mudas)<input type="number" min="0" step="1" inputmode="numeric" id="plantioQuantidade" placeholder="Ex: 200"></label>
+    </div>
+    <p class="sub-titulo" id="plantioConta" style="margin-top:-4px"></p>
     <label>Bancada
       <select id="plantioBancada">
         <option value="">Sem bancada definida</option>
@@ -1488,7 +1529,7 @@
     </label>
     <label class="switch-row" id="plantioTarefaAutoWrap" style="flex-direction:row;align-items:center;justify-content:space-between;background:var(--bg);padding:10px 12px;border-radius:10px">
       <span>Já criar a tarefa de colheita para a responsável</span>
-      <input type="checkbox" id="plantioCriarTarefa" checked>
+      <input type="checkbox" id="plantioCriarTarefa" style="width:auto" checked>
     </label>
     <div class="acoes">
       <button class="fantasma" id="btnCancelarPlantio">Cancelar</button>
@@ -1501,6 +1542,37 @@
   </div>
 </div>
 
+<!-- ===================== MODAL: NÚMEROS DA CULTURA NO PLANO ===================== -->
+<div id="modalCultura" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3 id="tituloModalCultura">Números do plano</h3>
+    <label id="culturaNomeWrap">Cultura
+      <input type="text" id="culturaNome" list="listCulturasPlantio" placeholder="Ex: Rúcula">
+    </label>
+    <div class="campos-dois">
+      <label>Células da bandeja<input type="number" min="1" step="1" inputmode="numeric" id="culturaBandeja"></label>
+      <div id="culturaUnidades" style="display:contents"></div>
+    </div>
+    <p class="sub-titulo" id="culturaUnidadesDica" style="margin-top:-4px">Coloque 0 no que não deve entrar na conta.</p>
+    <div class="campos-dois">
+      <label>Dias da semente até colher<input type="number" min="1" step="1" inputmode="numeric" id="culturaDias"></label>
+      <label>Dias que aguenta depois de pronto<input type="number" min="1" step="1" inputmode="numeric" id="culturaDura"></label>
+      <label><span id="culturaQuerRotulo">Quer ter por semana</span><input type="number" min="0" step="any" inputmode="decimal" id="culturaQuer"></label>
+      <label>Perda (%)<input type="number" min="0" max="90" step="1" inputmode="numeric" id="culturaPerda"></label>
+    </div>
+    <p class="sub-titulo" id="culturaVendas" style="margin-top:-4px"></p>
+    <p class="dica-box" id="culturaConta"></p>
+    <label class="switch-row" id="culturaForaWrap" style="flex-direction:row;align-items:center;justify-content:space-between;background:var(--bg);padding:10px 12px;border-radius:10px">
+      <span>Tirar esta cultura do plano</span>
+      <input type="checkbox" id="culturaFora" style="width:auto">
+    </label>
+    <div class="acoes">
+      <button class="fantasma" id="btnCancelarCultura">Cancelar</button>
+      <button class="primario" id="btnSalvarCultura">Salvar</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===================== MODAL: MARCAR COMO COLHIDO ===================== -->
 <div id="modalColher" class="modal-overlay hidden">
   <div class="modal-box">
@@ -1508,8 +1580,8 @@
     <input type="hidden" id="colherPlantioId">
     <p style="font-size:0.85rem;color:var(--texto-suave)" id="colherResumo"></p>
     <p class="dica-box hidden" id="colherEsperado"></p>
-    <label>Quantidade colhida
-      <input type="number" min="0" id="colherQuantidade">
+    <label><span id="colherRotulo">Quantidade colhida</span>
+      <input type="number" min="0" step="any" inputmode="decimal" id="colherQuantidade">
     </label>
     <label>Adicionar direto no estoque? (opcional)
       <select id="colherProdutoDestino">
@@ -1533,7 +1605,7 @@
       <button type="button" class="fantasma active" data-tipo-perda="tudo">Perdi tudo</button>
       <button type="button" class="fantasma" data-tipo-perda="parte">Perdi uma parte</button>
     </div>
-    <label id="perdaQtdWrap" class="hidden">Quantas perdeu?
+    <label id="perdaQtdWrap" class="hidden"><span id="perdaQtdRotulo">Quantas perdeu?</span>
       <input type="number" min="1" step="1" inputmode="numeric" id="perdaQuantidade">
     </label>
     <label>Por que perdeu?
@@ -2331,8 +2403,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    ============================================================ */
 
 // -------------------- ARMAZENAMENTO --------------------
-const APP_VERSION = '3.24.0';
-const CHAVES = { produtos: 'hg_produtos', clientes: 'hg_clientes', vendas: 'hg_vendas', encomendas: 'hg_encomendas', pagamentos: 'hg_pagamentos', insumos: 'hg_insumos', plantios: 'hg_plantios', tarefas: 'hg_tarefas', financeiros: 'hg_financeiros', pagamentosFinanceiros: 'hg_pagamentos_financeiros', contasFixas: 'hg_contas_fixas', contasFixasPagas: 'hg_contas_fixas_pagas', cofrinhoMov: 'hg_cofrinho_mov', gastosPessoais: 'hg_gastos_pessoais', mapaBancadas: 'hg_mapa_bancadas', pedidosProcessados: 'hg_pedidos_processados', servicos: 'hg_servicos', orcamentos: 'hg_orcamentos', materiaisServicos: 'hg_materiais_servicos', pagamentosServicos: 'hg_pagamentos_servicos', medicoesSolucao: 'hg_medicoes_solucao', trocasSolucao: 'hg_trocas_solucao' };
+const APP_VERSION = '3.25.0';
+const CHAVES = { produtos: 'hg_produtos', clientes: 'hg_clientes', vendas: 'hg_vendas', encomendas: 'hg_encomendas', pagamentos: 'hg_pagamentos', insumos: 'hg_insumos', plantios: 'hg_plantios', tarefas: 'hg_tarefas', financeiros: 'hg_financeiros', pagamentosFinanceiros: 'hg_pagamentos_financeiros', contasFixas: 'hg_contas_fixas', contasFixasPagas: 'hg_contas_fixas_pagas', cofrinhoMov: 'hg_cofrinho_mov', gastosPessoais: 'hg_gastos_pessoais', mapaBancadas: 'hg_mapa_bancadas', pedidosProcessados: 'hg_pedidos_processados', servicos: 'hg_servicos', orcamentos: 'hg_orcamentos', materiaisServicos: 'hg_materiais_servicos', pagamentosServicos: 'hg_pagamentos_servicos', medicoesSolucao: 'hg_medicoes_solucao', trocasSolucao: 'hg_trocas_solucao', culturas: 'hg_culturas' };
 const CATEGORIAS_GASTO_PESSOAL = ['Alimentação', 'Transporte', 'Saúde', 'Educação', 'Lazer', 'Casa', 'Vestuário', 'Outros'];
 const CATEGORIAS_INSUMO = ['Sementes/Mudas', 'Nutrientes/Solução', 'Substrato', 'Energia/Água', 'Embalagens', 'Equipamentos', 'Outros'];
 const CHAVE_CONFIG_PESSOAL = 'hg_config_pessoal';
@@ -2466,7 +2538,7 @@ function irParaAba(nome) {
   if (nome === 'clientes') { renderClientes(); renderRankingClientes(); renderClientesSumidos(); }
   if (nome === 'vendas') { preencherSelects(); prepararDataVenda(); renderVendasRecentes(); atualizarBadgesPedidos(); atualizarBadgesEncomendas(); }
   if (nome === 'insumos') { renderInsumos(); renderGraficoLucroMensal(); }
-  if (nome === 'plantio') { renderPlantios(); renderDesempenhoCulturas(); renderPrevisaoColheita(); renderSugestaoPlantio(); }
+  if (nome === 'plantio') { renderPlanoPlantio(); renderPlantios(); mostrarPainelPlantio(painelPlantio); }
   if (nome === 'relatorios') renderRelatorios();
   if (nome === 'tarefas') renderTarefas();
   if (nome === 'servicos') renderServicos();
@@ -2486,6 +2558,7 @@ function mostrarMenuInicio() {
   document.body.classList.add('tela-inicio-ativa');
   atualizarBadgeContas();
   atualizarBadgesEncomendas();
+  atualizarBadgePlantio();
 }
 function mostrarDashboardInicio() {
   document.getElementById('painelInicioMenu').style.display = 'none';
@@ -2568,6 +2641,7 @@ acertarPasso(); // o app reabriu nos ícones: descarta os passos que tinham fica
 document.getElementById('cardProntosColher').addEventListener('click', () => {
   plantioFiltroAtivo = 'pronto';
   document.querySelectorAll('#plantioFiltros [data-filtro]').forEach((b) => b.classList.toggle('active', b.dataset.filtro === 'pronto'));
+  painelPlantio = 'lista';
   irParaAba('plantio');
 });
 
@@ -4270,143 +4344,458 @@ function mesmaCultura(a, b) {
   return !!x && !!y && (x === y || x.startsWith(y + ' ') || y.startsWith(x + ' '));
 }
 
-// -------------------- PREVISÃO DE COLHEITA x MÉDIA DE VENDAS --------------------
-function renderPrevisaoColheita() {
-  const plantios = carregar(CHAVES.plantios).filter(plantioAtivo);
-  const produtos = carregar(CHAVES.produtos);
-  const vendas = carregar(CHAVES.vendas);
-  const div = document.getElementById('listaPrevisaoColheita');
-
-  if (plantios.length === 0) {
-    div.innerHTML = '<p class="vazio">Nenhum plantio em andamento no momento.</p>';
-    return;
-  }
-
-  const hoje = new Date();
-  const trintaDiasAtras = new Date(hoje.getTime() - 30 * 86400000);
-
-  const ordenados = [...plantios].sort((a, b) => calcularDataPrevista(a).localeCompare(calcularDataPrevista(b)));
-
-  div.innerHTML = ordenados.map((p) => {
-    const prevista = calcularDataPrevista(p);
-    // Vendas dos últimos 30 dias dos produtos vinculados a essa cultura
-    const produtosDaCultura = produtos.filter((prod) => mesmaCultura(prod.cultura || prod.nome, p.cultura));
-    const idsProdutos = new Set(produtosDaCultura.map((prod) => prod.id));
-    let qtdVendidaUltimos30 = 0;
-    vendas.forEach((v) => {
-      const d = new Date(v.data);
-      if (d < trintaDiasAtras) return;
-      (v.itens || []).forEach((item) => {
-        if (idsProdutos.has(item.produtoId)) qtdVendidaUltimos30 += item.quantidade;
-      });
-    });
-    const mediaSemanal = qtdVendidaUltimos30 / (30 / 7);
-    const qtdColheita = quantidadeRestante(p);
-
-    let comparativo = '';
-    if (mediaSemanal <= 0.009) {
-      comparativo = qtdColheita > 0 ? 'Sem histórico de vendas recente dessa cultura para comparar.' : '';
-    } else {
-      const semanasCobertas = qtdColheita / mediaSemanal;
-      comparativo = `Média de venda: ~${numeroCurto(mediaSemanal)}/semana · essa colheita cobre ~${numeroCurto(semanasCobertas)} semana(s)`;
-    }
-
-    return `<div class="item" style="cursor:default">
-      <div class="info">
-        <strong>${escapeHTML(p.cultura)}</strong>
-        <small>Colheita prevista: ${formatarDataBR(prevista)} · Qtd. esperada: ${qtdColheita || '?'}</small>
-        ${comparativo ? `<small style="display:block;margin-top:2px">${comparativo}</small>` : ''}
-      </div>
-    </div>`;
-  }).join('');
+// -------------------- PLANO DE PLANTIO --------------------
+// A conta é toda em células da bandeja: um pé de alface usa 1, um maço de coentro usa 3.
+// Venda e estoque viram células; o plantio já é anotado em células.
+const BANDEJA_PADRAO = 200; // células de uma bandeja
+const DIAS_NO_PONTO = 14; // por quantos dias o que ficou pronto ainda dá para vender
+const SEMANAS_DO_PLANO = 8; // semanas que o plano mostra para a frente
+const SEMANAS_DE_VENDA = 16; // semanas de venda que o app olha para trás: se faltar produto por um ciclo inteiro, ainda sobram semanas boas
+const PAROU_DE_VENDER = 56; // dias sem nenhuma venda e sem plantio em andamento: a cultura sai do plano sozinha
+const FOLGA_DIAS = 3; // o lote novo fica pronto uns dias antes de o outro acabar, porque a planta atrasa
+const ORDEM_UNIDADES = ['maço', 'pé', '', 'pacote', 'bandeja', 'caixa', 'kg'];
+// Hortaliças que o app conhece pelo nome, e como são vendidas quando o produto está sem a unidade
+const COSTUME_DE_VENDA = [
+  ['pé', /^(alface|almeirao|chicoria|escarola|acelga|repolho)\b/],
+  ['maço', /^(coentro|cebolinha|salsa|salsinha|cheiro verde|rucula|agriao|hortela|manjericao|espinafre|couve|mostarda)\b/]
+];
+function unidadeDeCostume(nome) {
+  const n = normalizarCultura(nome), achou = COSTUME_DE_VENDA.find(([, regra]) => regra.test(n));
+  return achou ? achou[0] : '';
+}
+function unidadeDeConta(unidade, nome) { return unidade === 'dúzia' ? { un: 'pé', vezes: 12 } : { un: unidade || unidadeDeCostume(nome), vezes: 1 }; }
+function nomeUnidade(un, qtd) { return un ? textoUnidade(un, qtd) : qtd > 1 ? 'unidades' : 'unidade'; }
+function qtdUnidade(qtd, un) { return `${formatarQtd(qtd)} ${nomeUnidade(un, qtd)}`; }
+function unidadeNaPergunta(un) { return un === 'bandeja' ? 'bandejinha de venda' : nomeUnidade(un, 1); } // para não confundir com a bandeja de mudas
+// "Maço de coentro" e "Coentro (maço)" são coentro
+const EMBALAGEM = '(?:maço|maco|molho|pé|pe|pacote|bandeja|caixa|dúzia|duzia|unidade)s?';
+const EMBALAGEM_ANTES = new RegExp(`^${EMBALAGEM}\\s+(?:de\\s+)?`, 'i'), EMBALAGEM_DEPOIS = new RegExp(`(?:\\s+|\\s*[-–(]\\s*)${EMBALAGEM}\\)?$`, 'i');
+function culturaDoProduto(p) {
+  const nome = String(p.nome || '').trim();
+  return String(p.cultura || '').trim() || nome.replace(EMBALAGEM_ANTES, '').replace(EMBALAGEM_DEPOIS, '').trim() || nome;
 }
 
-// -------------------- QUANTO PLANTAR POR SEMANA --------------------
-// Vendas das últimas 8 semanas (em pés/maços) ÷ (1 − perda) = mudas por semana para não faltar.
-// Produto vendido por kg, bandeja, pacote ou caixa fica de fora (não dá para converter em mudas).
-const MUDAS_POR_UNIDADE = { '': 1, 'pé': 1, 'maço': 1, 'dúzia': 12 };
-function numeroCurto(n) { return Number(n).toLocaleString('pt-BR', { maximumFractionDigits: n < 10 ? 1 : 0 }); }
-function renderSugestaoPlantio() {
-  const div = document.getElementById('listaSugestaoPlantio');
-  const produtoPorId = {};
-  carregar(CHAVES.produtos).forEach((p) => { produtoPorId[p.id] = p; });
-  const plantios = carregar(CHAVES.plantios);
-  const porCultura = {};
-  let ficaramDeFora = false;
-  const vendas = carregar(CHAVES.vendas);
-  // App novo (menos de 8 semanas de vendas): divide pelas semanas que existem de fato
-  const diasDesdePrimeira = vendas.reduce((m, v) => { const d = diasDesde(diaDe(v.data)); return Number.isFinite(d) && d > m ? d : m; }, 0);
-  const semanas = Math.min(8, Math.max(1, (diasDesdePrimeira + 1) / 7));
-  vendas.forEach((v) => {
-    const dias = diasDesde(diaDe(v.data));
-    if (!(dias >= 0 && dias < 56)) return;
-    (v.itens || []).forEach((item) => {
-      const prod = produtoPorId[item.produtoId];
-      const nome = String((prod && (prod.cultura || prod.nome)) || item.nome || '').trim();
-      if (!nome) return;
-      const fator = MUDAS_POR_UNIDADE[(prod && prod.unidade) || ''];
-      if (!fator) { ficaramDeFora = true; return; }
-      const chave = normalizarCultura(nome);
-      const grupo = (porCultura[chave] = porCultura[chave] || { nome, vendido: 0, temCultura: false });
-      grupo.vendido += (Number(item.quantidade) || 0) * fator;
-      if (prod && prod.cultura) grupo.temCultura = true;
-    });
-  });
-  const grupos = Object.values(porCultura).filter((c) => c.vendido > 0);
-  // Cada plantio entra numa linha só: a de nome igual; senão, a única que começa igual ("Alface" → "Alface crespa")
-  const plantiosDaLinha = new Map(grupos.map((g) => [g, []]));
-  plantios.forEach((p) => {
-    const nome = normalizarCultura(p.cultura);
-    if (!nome) return;
-    let alvo = grupos.find((g) => normalizarCultura(g.nome) === nome);
-    if (!alvo) {
-      const parecidas = grupos.filter((g) => mesmaCultura(g.nome, p.cultura));
-      if (parecidas.length === 1) alvo = parecidas[0];
-    }
-    if (alvo) plantiosDaLinha.get(alvo).push(p);
-  });
-  // Produto sem cultura e que nunca foi plantado (ovos, kits...) não entra
-  const linhas = grupos.filter((c) => c.temCultura || plantiosDaLinha.get(c).length).map((c) => {
-    const daCultura = plantiosDaLinha.get(c);
-    // Perda dos últimos 6 meses: perdido ÷ (colhido + perdido)
-    let colhido = 0, perdido = 0;
-    daCultura.forEach((p) => {
-      if (p.colhido && p.dataColheita && diasDesde(p.dataColheita) < 183) colhido += Number(p.quantidadeColhida) || 0;
-      (p.perdas || []).forEach((x) => { if (diasDesde(x.data) < 183) perdido += Number(x.quantidade) || 0; });
-    });
-    const temHistorico = colhido + perdido > 0;
-    const perda = temHistorico ? perdido / (colhido + perdido) : 0;
-    // Folga mínima de 5% e no máximo 50%: perder mais que isso se resolve na causa, não plantando o dobro
-    const folga = temHistorico ? Math.min(0.5, Math.max(0.05, perda)) : 0.1;
-    const porSemana = c.vendido / semanas;
-    const sugestao = Math.ceil(porSemana / (1 - folga));
-    const plantouPorSemana = daCultura
-      .filter((p) => p.dataPlantio && diasDesde(p.dataPlantio) >= 0 && diasDesde(p.dataPlantio) < 28)
-      .reduce((s, p) => s + (Number(p.quantidade) || 0), 0) / 4;
-    return { ...c, porSemana, perda, folga, temHistorico, sugestao, plantouPorSemana };
-  }).sort((a, b) => b.porSemana - a.porSemana);
+// O que você disse sobre a cultura (janela "Ajustar"). Vale a de nome igual; senão, a única parecida empresta
+// os números, menos a quantidade que você quer e o "tirar do plano", que são só dela.
+function fichaDaCultura(nome, fichas) {
+  const id = normalizarCultura(nome), igual = fichas.find((f) => f.id === id);
+  if (igual) return igual;
+  const parecidas = fichas.filter((f) => mesmaCultura(f.nome, nome));
+  return parecidas.length === 1 ? { ...parecidas[0], id: '', quer: 0, fora: false } : {};
+}
+// Células para 1 maço, 1 pé... (null = você ainda não disse; 0 = você mandou não contar)
+function celulasDe(nome, un, ficha) {
+  const dita = ficha.celulas && ficha.celulas[un || 'un'];
+  if (typeof dita === 'number') return dita;
+  if ((un === 'maço' || un === 'pé') && mesmaCultura('coentro', nome)) return 3;
+  return un === 'pé' || un === '' ? 1 : null;
+}
+function dadosDoPlano() { return { fichas: carregar(CHAVES.culturas), produtos: carregar(CHAVES.produtos), plantios: carregar(CHAVES.plantios) }; }
+// Os números de uma cultura: os que você disse ou, na falta, os que saem do que já está lançado
+function numerosDaCultura(nome, dados = dadosDoPlano()) {
+  const ficha = fichaDaCultura(nome, dados.fichas);
+  const usadas = dados.produtos.filter((p) => mesmaCultura(culturaDoProduto(p), nome)).map((p) => unidadeDeConta(p.unidade, nome).un);
+  const unidades = usadas.length ? ORDEM_UNIDADES.filter((u) => usadas.includes(u)) : [unidadeDeCostume(nome)];
+  const comConta = unidades.filter((u) => celulasDe(nome, u, ficha) > 0), un = (comConta.length ? comConta : unidades)[0];
+  const ultimo = dados.plantios.filter((p) => p.diasCiclo > 0 && mesmaCultura(p.cultura, nome)).reduce((a, p) => (a && a.dataPlantio >= p.dataPlantio ? a : p), null);
+  const celulas = celulasDe(nome, un, ficha);
+  return {
+    ficha, unidades, un, celulas,
+    converte: celulas > 0 && celulas !== 1, // o que se colhe não é igual ao número de células
+    bandeja: ficha.bandeja || BANDEJA_PADRAO,
+    dias: ficha.dias || (ultimo ? Number(ultimo.diasCiclo) : 0),
+    dura: ficha.dura || DIAS_NO_PONTO
+  };
+}
 
-  if (!linhas.length) {
-    div.innerHTML = '<p class="vazio">Quando houver vendas de pés ou maços nas últimas 8 semanas, aparece aqui quanto plantar.</p>';
+// Dia a dia, do dia "de" até antes do dia "ate" (hoje = 0): o que está pronto atende a venda, começando pelo que
+// passa do ponto primeiro. Com "novo", entra um lote sempre que for faltar e já der tempo de colher, com a folga;
+// volta também quando semear cada um.
+function simularVendas(lotes, porDia, de, ate, novo) {
+  const tem = lotes.map((l) => ({ ...l })), atendido = [], semear = [];
+  for (let d = de; d < ate; d++) {
+    let falta = porDia;
+    const vender = () => tem.filter((l) => l.qtd > 0 && l.de <= d && l.ate >= d).sort((a, b) => a.ate - b.ate).forEach((l) => {
+      const q = Math.min(l.qtd, falta);
+      l.qtd -= q;
+      falta -= q;
+    });
+    vender();
+    if (novo && d >= novo.dias && falta > porDia * 0.01) {
+      const pronto = Math.max(novo.dias, d - novo.folga);
+      semear.push(pronto - novo.dias);
+      tem.push({ de: pronto, ate: pronto + novo.dura - 1, qtd: novo.qtd });
+      vender();
+    }
+    atendido.push(porDia - falta);
+  }
+  return { atendido, semear, lotes: tem };
+}
+
+function planoDePlantio() {
+  const dados = dadosDoPlano(), culturas = new Map(), produtos = new Map(), linhas = [], fora = [], semConta = [];
+  const daCultura = (nome) => {
+    const id = normalizarCultura(nome);
+    if (id && !culturas.has(id)) {
+      culturas.set(id, { id, nome: maiuscula(String(nome).trim()), ...numerosDaCultura(nome, dados), conhecida: !!unidadeDeCostume(nome), vendido: Array(SEMANAS_DE_VENDA).fill(0), primeira: -1, ultima: 999, perguntar: null, estoque: 0, plantios: [] });
+    }
+    return culturas.get(id);
+  };
+  // De que cultura é o produto e quantas células usa em 1. Enquanto você não disser, conta 1: só para saber que vende e perguntar
+  const lerProduto = (p) => {
+    const c = daCultura(culturaDoProduto(p));
+    if (!c) return null;
+    const { un, vezes } = unidadeDeConta(p.unidade, c.nome), celulas = celulasDe(c.nome, un, c.ficha);
+    return { c, un, semResposta: celulas === null, cada: vezes * (celulas === null ? 1 : celulas) };
+  };
+  dados.fichas.forEach((f) => { const c = daCultura(f.nome); if (c) c.conhecida = true; });
+  dados.produtos.forEach((p) => {
+    const x = lerProduto(p);
+    produtos.set(p.id, x);
+    if (!x) return;
+    if (String(p.cultura || '').trim()) x.c.conhecida = true;
+    if (!x.semResposta && p.estoqueAtual > 0) x.c.estoque += Number(p.estoqueAtual) * x.cada;
+  });
+  const produtoDoItem = (item) => {
+    if (produtos.has(item.produtoId)) return produtos.get(item.produtoId);
+    // Produto que já foi excluído: a venda vale para a cultura de nome igual ou, se for uma só, para a parecida
+    const nome = culturaDoProduto(item), chave = 'nome ' + nome;
+    if (!produtos.has(chave)) {
+      const parecidas = [...culturas.values()].filter((c) => mesmaCultura(c.nome, nome));
+      const c = culturas.get(normalizarCultura(nome)) || (parecidas.length === 1 ? parecidas[0] : null);
+      produtos.set(chave, lerProduto(c ? { cultura: c.nome, unidade: c.un } : { nome }));
+    }
+    return produtos.get(chave);
+  };
+  const antigas = new Date(Date.now() - (SEMANAS_DE_VENDA * 7 + 2) * 86400000).toISOString();
+  carregar(CHAVES.vendas).forEach((v) => {
+    const dias = String(v.data) < antigas ? 999 : diasDesde(diaDe(v.data));
+    if (!(dias >= 0)) return;
+    (v.itens || []).forEach((item) => {
+      const x = produtoDoItem(item), qtd = Number(item.quantidade) || 0;
+      if (!x || !(qtd > 0)) return;
+      x.c.primeira = Math.max(x.c.primeira, dias);
+      x.c.ultima = Math.min(x.c.ultima, dias);
+      if (dias >= SEMANAS_DE_VENDA * 7) return;
+      x.c.vendido[Math.floor(dias / 7)] += qtd * x.cada;
+      if (x.semResposta) x.c.perguntar = x.un;
+    });
+  });
+  // Quanto precisa por semana: o que você pediu ou a média da metade melhor das semanas com venda.
+  // (Na semana em que faltou produto vende pouco ou nada: a média de todas mandaria plantar cada vez menos.)
+  culturas.forEach((c) => {
+    const semanas = Math.min(SEMANAS_DE_VENDA, Math.floor(c.primeira / 7) + 1), vendido = c.vendido.slice(0, semanas);
+    const media = (lista) => (lista.length ? lista.reduce((s, x) => s + x, 0) / lista.length : 0);
+    c.media = media(vendido);
+    const comVenda = vendido.filter((x) => x > 0).sort((a, b) => b - a);
+    c.semanaBoa = media(comVenda.slice(0, Math.ceil(comVenda.length / 2)));
+    c.precisa = c.ficha.quer > 0 ? c.ficha.quer * (c.celulas || 1) : c.semanaBoa;
+    if (c.ficha.quer > 0 && !c.celulas) c.perguntar = c.un;
+  });
+  // Cada plantio entra numa cultura só: a de nome igual; senão, a única parecida entre as que vendem
+  dados.plantios.forEach((p) => {
+    const igual = culturas.get(normalizarCultura(p.cultura));
+    const parecidas = igual ? [igual] : [...culturas.values()].filter((c) => c.precisa > 0 && mesmaCultura(c.nome, p.cultura));
+    if (parecidas.length === 1) parecidas[0].plantios.push(p); else if (plantioAtivo(p)) semConta.push(p.cultura);
+  });
+  culturas.forEach((c) => {
+    const plantada = c.plantios.some(plantioAtivo), parou = c.ultima >= PAROU_DE_VENDER && !(c.ficha.quer > 0) && !plantada;
+    if (c.precisa > 0 && !c.ficha.fora && !parou && (c.conhecida || c.plantios.length)) linhas.push(contaDaCultura(c));
+    else if (c.ficha.id || plantada || (parou && c.precisa > 0 && c.plantios.length)) fora.push(c);
+  });
+  return { linhas, fora, semConta: [...new Set(semConta)], culturas };
+}
+
+// Quantas células renderam a colheita (que é anotada em maços, pés...). Colheita antiga podia ser anotada em
+// células: é o caso quando, em maços, daria bem mais do que o que foi plantado.
+function celulasColhidas(p, celulas) {
+  const n = Number(p.quantidadeColhida) || 0, plantou = Number(p.quantidade) || 0;
+  return plantou && n * celulas > plantou * 1.5 ? n : n * celulas;
+}
+function somaDe(lista) { return lista.reduce((s, x) => s + x, 0); }
+
+function contaDaCultura(c) {
+  // Perda dos últimos 6 meses: do que foi semeado, quanto não virou colheita. Entram na conta mais duas bandejas
+  // com 10%, para uma colheita ruim sozinha não mudar tudo. Vai de 5% a 50% (mais que isso se resolve na causa).
+  let semeado = c.bandeja * 2, perdido = semeado * 0.1;
+  c.plantios.forEach((p) => {
+    const plantou = Number(p.quantidade) || 0, marcado = Math.min(plantou, totalPerdido(p));
+    const dia = p.colhido ? p.dataColheita : (p.perdas || []).reduce((ultimo, x) => (x.data > ultimo ? x.data : ultimo), '');
+    if (!plantou || !dia || diasDesde(dia) >= 183) return;
+    const colheu = p.colhido ? Math.min(plantou, celulasColhidas(p, c.celulas || 1)) : 0;
+    semeado += plantou;
+    // Colheita com menos da metade do que tinha ficado: foi anotada só uma parte. Aí vale o que você marcou como perdido
+    perdido += colheu > 0 && colheu >= (plantou - marcado) / 2 ? plantou - colheu : marcado;
+  });
+  c.perdaMedida = Math.min(0.5, Math.max(0.05, perdido / semeado));
+  c.perda = typeof c.ficha.perda === 'number' ? c.ficha.perda / 100 : c.perdaMedida;
+  c.falta = c.perguntar !== null ? 'celulas' : !c.dias ? 'dias' : '';
+  c.semPlantio = !c.plantios.some(plantioAtivo);
+  if (c.falta) return c;
+
+  const fica = 1 - c.perda, porDia = c.precisa / 7;
+  // Quanto semear de cada vez: bandejas inteiras para uma semana ou mais. Se nem uma dá para vender no ponto, só um pedaço
+  const folga = Math.min(FOLGA_DIAS, Math.floor(c.dura / 3)), vende = c.dura - folga; // dias para vender o lote sem passar do ponto
+  const usa = vende * porDia / fica, umaSemana = 6.5 * porDia / fica;
+  let celulas = Math.max(1, Math.ceil(Math.min(umaSemana, usa) / c.bandeja)) * c.bandeja;
+  if (usa < c.bandeja * 0.8) {
+    const passo = usa > 50 ? 10 : 5;
+    celulas = Math.ceil(usa / passo) * passo;
+  }
+  c.lote = { celulas, rende: celulas * fica, dias: Math.min(vende, celulas * fica / porDia) };
+
+  // O que já existe: cada plantio em andamento, do dia em que fica pronto até passar do ponto, e o estoque
+  let lotes = [];
+  c.passados = c.semQtd = c.poucas = c.plantadas = 0;
+  c.plantios.filter(plantioAtivo).forEach((p) => {
+    const de = -diasDesde(calcularDataPrevista(p)), qtd = Number(p.quantidade) || 0;
+    if (de + c.dura <= 0) c.passados++; // ninguém disse se colheu ou perdeu
+    else if (!qtd) c.semQtd++;
+    else {
+      lotes.push({ de, ate: de + c.dura - 1, qtd: Math.min(quantidadeRestante(p), qtd * fica), plantio: true });
+      c.plantadas += quantidadeRestante(p);
+      if (qtd < Math.min(10, c.precisa / 4)) c.poucas++; // parece anotado em bandejas
+    }
+  });
+  c.contados = lotes.length;
+  // Já está no ponto e continua aberto na lista: o que se vendeu desde esse dia saiu dele
+  lotes = simularVendas(lotes, porDia, Math.min(0, ...lotes.map((l) => l.de)), 0).lotes;
+  if (c.estoque > 0) lotes.push({ de: 0, ate: c.dura - 1, qtd: c.estoque });
+  const horizonte = Math.max(SEMANAS_DO_PLANO * 7, c.dias + 28), real = simularVendas(lotes, porDia, 0, horizonte);
+  c.semear = simularVendas(lotes, porDia, 0, horizonte, { dias: c.dias, dura: c.dura, folga, qtd: c.lote.rende }).semear;
+
+  const faltas = real.atendido.map((x, d) => (d < c.dias ? porDia - x : 0)); // antes de ficar pronto o que for semeado hoje
+  c.semanas = Array.from({ length: SEMANAS_DO_PLANO }, (_, s) => {
+    const tem = somaDe(real.atendido.slice(s * 7, s * 7 + 7)), parte = tem / c.precisa, semJeito = somaDe(faltas.slice(s * 7, s * 7 + 7));
+    return { dia: diaDaquiA(s * 7), tem: Math.round(tem / c.celulas), estado: parte > 0.9 ? 'tem' : semJeito < c.precisa * 0.1 ? 'semear' : parte > 0.4 ? 'pouco' : 'falta' };
+  });
+  c.faltam = Math.round(somaDe(faltas) / c.celulas);
+  c.buracos = [];
+  if (somaDe(faltas) > c.precisa * 0.3) { // menos que isso é um dia ou outro: os quadrinhos já mostram
+    faltas.forEach((f, d) => {
+      if (f < porDia * 0.3) return;
+      const ultimo = c.buracos[c.buracos.length - 1];
+      if (ultimo && d - ultimo.ate <= 3) ultimo.ate = d; else c.buracos.push({ de: d, ate: d });
+    });
+  }
+  const sobras = real.lotes.filter((l) => l.plantio && l.ate < horizonte && l.qtd > c.precisa / 2);
+  c.sobra = sobras.length ? { qtd: Math.round(somaDe(sobras.map((l) => l.qtd)) / c.celulas), dia: Math.min(...sobras.map((l) => l.ate)) } : null;
+  return c;
+}
+
+// "1 bandeja" (200 células) ou "70 células" (1/3 da bandeja)
+function textoSemear(celulas, bandeja) {
+  const n = celulas / bandeja, contagem = `${formatarQtd(celulas)} células`;
+  if (Number.isInteger(n)) return { lote: `${n} bandeja${n > 1 ? 's' : ''}`, extra: contagem };
+  const pedaco = [[0.25, '1/4 da bandeja'], [0.33, '1/3 da bandeja'], [0.5, 'meia bandeja'], [0.67, '2/3 da bandeja'], [0.75, '3/4 da bandeja']].find(([f]) => Math.abs(n - f) < 0.04);
+  return { lote: contagem, extra: pedaco ? pedaco[1] : '' };
+}
+function textoRitmo(dias) {
+  if (dias >= 6 && dias < 8) return 'toda semana';
+  if (dias >= 13 && dias < 15) return 'a cada 2 semanas';
+  return dias < 2 ? 'todo dia' : `a cada ${Math.floor(dias)} dias`;
+}
+function deveSemearHoje(c) { return !c.falta && c.semear[0] === 0; }
+// O lembrete da tela inicial só fala das culturas que você já acompanha aqui: plantou há pouco tempo ou ajustou os números
+function atualizarBadgePlantio() {
+  const semear = planoDePlantio().linhas.filter((c) => deveSemearHoje(c) && (c.ficha.id || c.plantios.some((p) => plantioAtivo(p) || diasDesde(p.dataPlantio) < 120)));
+  const el = document.getElementById('badgePlantioInicio');
+  el.textContent = semear.length;
+  el.classList.toggle('hidden', !semear.length);
+  return semear;
+}
+
+function htmlPerguntaPlano(c) {
+  const emCelulas = c.falta === 'celulas', simples = !emCelulas || ['maço', 'pé', ''].includes(c.perguntar);
+  const opcoes = !simples ? [] : emCelulas ? [1, 2, 3, 4, 5] : [30, 35, 40, 45];
+  return `<div class="item com-botoes" data-cultura="${escapeHTML(c.nome)}" style="cursor:default">
+    <div class="info"><strong>${escapeHTML(c.nome)}</strong><small>${emCelulas ? `Quantas células da bandeja vão em 1 ${unidadeNaPergunta(c.perguntar)}?` : 'Quantos dias da semente até colher?'}</small></div>
+    <div class="acoes-item">${opcoes.map((n) => `<button type="button" class="fantasma" data-faz="responder" data-n="${n}">${n}</button>`).join('')}<button type="button" class="fantasma" data-faz="ajustar">${simples ? 'Outro' : 'Dizer quantas'}</button>${simples ? '' : '<button type="button" class="fantasma" data-faz="responder" data-n="0">Não contar</button>'}</div>
+  </div>`;
+}
+// Três palpites para "quanto venderia": o que já vende nas semanas boas, um quarto a mais e metade a mais
+function palpitesDeVenda(c) {
+  const hoje = Math.max(1, Math.round(c.semanaBoa / c.celulas)), redondo = (n) => (n < 13 ? Math.ceil(n) : Math.round(n / 5) * 5);
+  const mais = Math.max(hoje + 1, redondo(hoje * 1.25));
+  return [hoje, mais, Math.max(mais + 1, redondo(hoje * 1.5))];
+}
+function htmlDoPlano(c) {
+  const quando = c.semear[0], { lote, extra } = textoSemear(c.lote.celulas, c.bandeja);
+  const un = (celulas) => qtdUnidade(Math.max(1, Math.round(celulas / c.celulas)), c.un), dia = (d) => formatarDataBR(diaDaquiA(d)).slice(0, 5);
+  const naConta = [], avisos = [];
+  if (c.estoque > 0) naConta.push(`${un(c.estoque)} no estoque`);
+  if (c.contados) naConta.push(`${formatarQtd(c.plantadas)} células em ${c.contados} plantio${c.contados > 1 ? 's' : ''}`);
+  if (naConta.length) avisos.push(['', `Na conta: ${naConta.join(' e ')}.`]);
+  if (c.semPlantio) avisos.push(['', `ℹ️ Nenhum plantio de ${escapeHTML(c.nome)} em andamento no app. Se já semeou, lance em "+ Novo plantio" para a conta ficar certa.`]);
+  else if (c.buracos.length) {
+    const trechos = c.buracos.slice(0, 2).map((b) => (b.ate > b.de ? `de ${b.de ? dia(b.de) : 'hoje'} a ${dia(b.ate)}` : b.de ? `em ${dia(b.de)}` : 'hoje'));
+    avisos.push(['aviso-atraso', `⚠️ Vai faltar ${trechos.join(' e ')}${c.buracos.length > 2 ? ' e em outros dias' : ''}: cerca de ${qtdUnidade(c.faltam, c.un)}. Para esses dias não dá mais tempo de semear.`]);
+  }
+  if (c.ficha.quer > 0 && c.semanaBoa > c.precisa * 1.15) avisos.push(['', `📈 Nas semanas boas você já vende ${un(c.semanaBoa)}, mais do que pediu. Se quiser, aumente em ⚙ Ajustar.`]);
+  if (c.sobra) avisos.push(['', `🧺 Podem sobrar cerca de ${qtdUnidade(c.sobra.qtd, c.un)} a partir de ${dia(c.sobra.dia)}: plantou mais do que costuma vender.`]);
+  if (c.passados) avisos.push(['', `⏰ ${c.passados > 1 ? `${c.passados} plantios já passaram do ponto e não entraram` : '1 plantio já passou do ponto e não entrou'} na conta. Colheu ou perdeu?`]);
+  if (c.poucas) avisos.push(['', `❓ ${c.poucas > 1 ? `${c.poucas} plantios têm` : '1 plantio tem'} menos de 10 células. Se você anotou em bandejas, corrija em "Plantios".`]);
+  if (c.semQtd) avisos.push(['', `❓ ${c.semQtd > 1 ? `${c.semQtd} plantios estão sem a quantidade e não entraram` : '1 plantio está sem a quantidade e não entrou'} na conta.`]);
+  return `<div class="item com-botoes" data-cultura="${escapeHTML(c.nome)}" style="cursor:default">
+    <div class="info"><strong>${escapeHTML(c.nome)}</strong><small>${c.ficha.quer > 0 ? 'Você quer' : 'Precisa de'} ${un(c.precisa)} por semana</small></div>
+    ${quando === undefined ? '<span class="badge pronto">Em dia</span>' : quando ? `<span class="badge andamento">Até ${dia(quando)}</span>` : '<span class="badge atrasado">Semear hoje</span>'}
+    <div class="plano-corpo">
+      <small class="plano-numeros">${c.celulas === 1 ? '' : `${formatarQtd(c.celulas)} células em cada ${nomeUnidade(c.un, 1)} · `}${c.dias} dias da semente à colheita</small>
+      <p>${quando === undefined ? 'Não precisa semear agora: o que está plantado cobre as próximas semanas.'
+    : `<strong>Semeie ${lote} ${quando ? `até ${textoDia(diaDaquiA(quando))}` : 'hoje'}</strong>${extra ? ` (${extra})` : ''}. Dá cerca de ${un(c.lote.rende)}, prontos em ${dia(quando + c.dias)}. Depois, ${lote} ${textoRitmo(c.lote.dias)}.`}</p>
+      <div class="semanas-plano">${c.semanas.map((s, i) => `<div class="${s.estado}" title="Semana de ${formatarDataBR(s.dia)}"><b>${s.estado === 'semear' ? '🌱' : formatarQtd(s.tem)}</b><span>${i ? formatarDataBR(s.dia).slice(0, 5) : 'agora'}</span></div>`).join('')}</div>
+      ${avisos.map(([classe, texto]) => `<small class="${classe}">${texto}</small>`).join('')}
+      ${c.ficha.quer > 0 ? '' : `<div class="plano-pergunta"><span>Se não faltasse, quantos ${nomeUnidade(c.un, 2)} você venderia por semana?</span>
+        <div>${palpitesDeVenda(c).map((n) => `<button type="button" class="fantasma btn-mini" data-faz="querer" data-n="${n}">${formatarQtd(n)}</button>`).join('')}<button type="button" class="fantasma btn-mini" data-faz="ajustar">Outro</button></div></div>`}
+    </div>
+    <div class="acoes-item"><button type="button" class="fantasma" data-faz="ajustar">⚙ Ajustar</button><button type="button" class="${quando === 0 ? 'primario' : 'fantasma'}" data-faz="semeei">✅ Semeei</button></div>
+  </div>`;
+}
+function renderPlanoPlantio() {
+  const { linhas, fora, semConta } = planoDePlantio(), LOGO = 3; // semear daqui a 3 dias ou menos já fica à vista
+  const quando = (c) => (c.semear && c.semear.length ? c.semear[0] : 999);
+  linhas.sort((a, b) => quando(a) - quando(b) || b.precisa - a.precisa);
+  const prontas = linhas.filter((c) => !c.falta), perguntas = linhas.filter((c) => c.falta);
+  const urgente = (c) => quando(c) <= LOGO || (c.buracos.length && !c.semPlantio), agora = prontas.filter(urgente), emDia = prontas.filter((c) => !urgente(c));
+  const hoje = prontas.filter(deveSemearHoje).length, badge = document.getElementById('badgeSemear');
+  badge.textContent = hoje;
+  badge.classList.toggle('hidden', !hoje);
+  document.getElementById('planoLegenda').classList.toggle('hidden', !prontas.length);
+  document.getElementById('planoAgora').innerHTML = agora.map(htmlDoPlano).join('') + perguntas.map(htmlPerguntaPlano).join('') +
+    (agora.length || perguntas.length ? '' : `<p class="vazio">${emDia.length ? 'Nada para semear nos próximos dias. 👍' : 'Quando houver vendas de uma cultura, aparece aqui quanto e quando semear.'}</p>`);
+  const caixa = document.getElementById('planoEmDia');
+  caixa.classList.toggle('hidden', !emDia.length);
+  if (emDia.length) {
+    const q = quando(emDia[0]);
+    document.getElementById('planoEmDiaTitulo').textContent = `✅ Em dia: ${emDia.length} cultura${emDia.length > 1 ? 's' : ''}${q < 999 ? ` (a próxima é ${emDia[0].nome}, até ${formatarDataBR(diaDaquiA(q)).slice(0, 5)})` : ''}`;
+  }
+  document.getElementById('planoEmDiaLista').innerHTML = emDia.map(htmlDoPlano).join('');
+  const aviso = document.getElementById('planoSemConta');
+  aviso.textContent = semConta.length ? `⚠️ Plantio que não entrou na conta: ${semConta.join(', ')}. O nome não bate com um só dos produtos vendidos. Para corrigir, toque nele em "Plantios".` : '';
+  aviso.classList.toggle('hidden', !semConta.length);
+  fora.sort(porNome);
+  document.getElementById('planoFora').innerHTML = (fora.length ? '<span>Fora do plano:</span>' : '') +
+    fora.map((c) => `<button type="button" class="fantasma btn-mini" data-cultura="${escapeHTML(c.nome)}" data-faz="ajustar">${escapeHTML(c.nome)}</button>`).join('') +
+    '<button type="button" class="fantasma btn-mini" data-cultura="" data-faz="ajustar">+ Outra cultura</button>';
+}
+// Guarda números da cultura, partindo do que já se sabe dela
+function guardarFicha(nome, c, novos) {
+  const id = normalizarCultura(nome), fichas = carregar(CHAVES.culturas), i = fichas.findIndex((f) => f.id === id);
+  const ficha = { ...c.ficha, id, nome: i >= 0 ? fichas[i].nome : nome, ...novos };
+  if (i >= 0) fichas[i] = ficha; else fichas.push(ficha);
+  salvar(CHAVES.culturas, fichas);
+}
+document.getElementById('painelPlano').addEventListener('click', (ev) => {
+  const botao = ev.target.closest('[data-faz]');
+  if (!botao) return;
+  const nome = botao.closest('[data-cultura]').dataset.cultura;
+  if (botao.dataset.faz === 'ajustar') { abrirModalCultura(nome); return; }
+  const c = planoDePlantio().culturas.get(normalizarCultura(nome));
+  if (!c) return;
+  if (botao.dataset.faz === 'semeei') { abrirModalPlantio(null, { cultura: c.nome, dias: c.dias, celulas: c.lote.celulas }); return; }
+  const n = Number(botao.dataset.n), emCelulas = c.falta === 'celulas';
+  if (botao.dataset.faz === 'querer') {
+    guardarFicha(c.nome, c, { quer: n });
+    renderPlanoPlantio();
+    mostrarToast(`${c.nome}: o plano agora é para ${qtdUnidade(n, c.un)} por semana.`);
     return;
   }
-  div.innerHTML = linhas.map((l) => {
-    const ritmo = l.plantouPorSemana <= 0 ? '⬆️ nada plantado nas últimas 4 semanas'
-      : l.plantouPorSemana < l.sugestao * 0.8 ? `⬆️ está plantando pouco (~${numeroCurto(l.plantouPorSemana)} por semana)`
-      : l.plantouPorSemana > l.sugestao * 1.25 ? `⬇️ está plantando mais do que vende (~${numeroCurto(l.plantouPorSemana)} por semana)`
-      : `✅ no ritmo (~${numeroCurto(l.plantouPorSemana)} por semana)`;
-    return `<div class="item" style="cursor:default">
-      <div class="info">
-        <strong>${escapeHTML(l.nome)}</strong>
-        <small>Vende ~${numeroCurto(l.porSemana)} por semana · ${!l.temHistorico ? 'sem colheita ou perda registrada (conta 10% de folga)'
-          : l.perda > 0.5 ? `perde ${Math.round(l.perda * 100)}% — perda alta, veja o motivo nos Relatórios`
-          : l.perda < 0.05 ? `perde ${Math.round(l.perda * 100)}% (conta 5% de folga)`
-          : `perde ${Math.round(l.perda * 100)}%`}</small>
-        <small class="linha-extra">Últimas 4 semanas: ${ritmo}</small>
-      </div>
-      <span class="valor-direita" style="text-align:right">~${l.sugestao}<small style="display:block;font-weight:400;color:var(--texto-suave);font-size:0.7rem">mudas/semana</small></span>
-    </div>`;
-  }).join('') + (ficaramDeFora ? '<p class="sub-titulo" style="margin:8px 0 0">Produtos vendidos por kg, bandeja, pacote ou caixa não entram nesta conta.</p>' : '');
+  guardarFicha(c.nome, c, emCelulas ? { celulas: { ...c.ficha.celulas, [c.perguntar || 'un']: n } } : { dias: n });
+  renderPlanoPlantio();
+  const un = nomeUnidade(c.perguntar, 1);
+  mostrarToast(!emCelulas ? `${c.nome}: ${n} dias da semente até colher.` : n ? `${c.nome}: 1 ${un} usa ${n} célula${n > 1 ? 's' : ''}.` : `${c.nome} vendido por ${un} fica fora da conta.`);
+});
+
+// ---- As duas partes da aba: o plano e a lista de plantios ----
+let painelPlantio = 'plano';
+function mostrarPainelPlantio(qual) {
+  painelPlantio = qual;
+  document.querySelectorAll('#plantioPaineis [data-painel]').forEach((b) => b.classList.toggle('active', b.dataset.painel === qual));
+  document.getElementById('painelPlano').classList.toggle('hidden', qual !== 'plano');
+  document.getElementById('painelPlantios').classList.toggle('hidden', qual !== 'lista');
+  if (qual === 'lista') renderDesempenhoCulturas(); // o gráfico só sabe a largura quando está à vista
+}
+document.querySelectorAll('#plantioPaineis [data-painel]').forEach((b) => b.addEventListener('click', () => mostrarPainelPlantio(b.dataset.painel)));
+
+// ---- Janela "Ajustar": os números de cada cultura ----
+let culturaAberta = null; // o que o plano sabe da cultura que está na janela
+function abrirModalCultura(nome) {
+  document.getElementById('culturaNome').value = nome;
+  document.getElementById('culturaNomeWrap').classList.toggle('hidden', !!nome);
+  document.getElementById('tituloModalCultura').textContent = nome ? `${nome}: números do plano` : 'Outra cultura no plano';
+  preencherListaCulturas();
+  preencherModalCultura();
+  document.getElementById('modalCultura').classList.remove('hidden');
+}
+function preencherModalCultura() {
+  const nome = document.getElementById('culturaNome').value.trim();
+  const c = culturaAberta = planoDePlantio().culturas.get(normalizarCultura(nome)) || { nome, ...numerosDaCultura(nome), semanaBoa: 0, media: 0 };
+  if (c.perdaMedida === undefined) c.perdaMedida = 0.1;
+  const f = c.ficha;
+  document.getElementById('culturaUnidades').innerHTML = c.unidades.map((un) => {
+    const n = celulasDe(nome, un, f);
+    return `<label>Células para 1 ${unidadeNaPergunta(un)}<input type="number" min="0" step="any" inputmode="decimal" data-un="${un}" value="${n === null ? '' : n}"></label>`;
+  }).join('');
+  document.getElementById('culturaUnidadesDica').classList.toggle('hidden', c.unidades.length < 2);
+  document.getElementById('culturaQuerRotulo').textContent = `Quer ter por semana (${nomeUnidade(c.un, 2)})`;
+  Object.entries({ Bandeja: c.bandeja, Dias: c.dias || '', Dura: c.dura, Quer: f.quer > 0 ? f.quer : '', Perda: typeof f.perda === 'number' ? f.perda : '' })
+    .forEach(([campo, valor]) => { document.getElementById('cultura' + campo).value = valor; });
+  document.getElementById('culturaQuer').placeholder = c.semanaBoa > 0 ? `automático: ${formatarQtd(Math.round(c.semanaBoa / (c.celulas || 1)))}` : '';
+  document.getElementById('culturaPerda').placeholder = `automático: ${Math.round(c.perdaMedida * 100)}`;
+  document.getElementById('culturaFora').checked = false;
+  document.getElementById('culturaForaWrap').classList.toggle('hidden', !nome || !!f.fora || !(c.precisa > 0));
+  atualizarContaCultura();
+}
+// Refaz a conta com o que está escrito na janela
+function atualizarContaCultura() {
+  const c = culturaAberta, numero = (campo) => parseFloat(document.getElementById('cultura' + campo).value) || 0;
+  const campoUn = [...document.querySelectorAll('#culturaUnidades input')].find((i) => i.dataset.un === c.un);
+  const celulas = parseFloat(campoUn.value) || 0, bandeja = numero('Bandeja'), emUn = (cel) => Math.round(cel / (c.celulas || 1));
+  const boa = emUn(c.semanaBoa), perda = document.getElementById('culturaPerda').value === '' ? c.perdaMedida * 100 : numero('Perda');
+  document.getElementById('culturaVendas').textContent = boa > 0
+    ? `Em branco, o app usa as suas semanas boas de venda: ${qtdUnidade(boa, c.un)} (a média de todas é ${formatarQtd(emUn(c.media))}). Se faltou produto e você venderia mais, coloque mais.`
+    : 'Ainda não tem venda desta cultura: diga quanto quer ter por semana.';
+  const quer = numero('Quer') || boa, caixa = document.getElementById('culturaConta'), pronta = celulas > 0 && bandeja > 0 && perda < 100;
+  caixa.classList.toggle('hidden', !pronta);
+  if (!pronta) return;
+  const fica = 1 - perda / 100, precisa = Math.ceil(quer * celulas / fica);
+  caixa.textContent = `1 bandeja dá ${qtdUnidade(Math.floor(bandeja / celulas), c.un)}${perda > 0 ? `; tirando a perda, cerca de ${formatarQtd(Math.round(bandeja / celulas * fica))}` : ''}.` +
+    (quer > 0 ? ` Para ${qtdUnidade(quer, c.un)} por semana, precisa de ${formatarQtd(precisa)} células por semana.` : '');
+}
+document.getElementById('culturaNome').addEventListener('change', preencherModalCultura);
+document.getElementById('modalCultura').addEventListener('input', (ev) => { if (ev.target.id !== 'culturaNome') atualizarContaCultura(); });
+document.getElementById('btnCancelarCultura').addEventListener('click', () => document.getElementById('modalCultura').classList.add('hidden'));
+document.getElementById('btnSalvarCultura').addEventListener('click', () => {
+  const nome = document.getElementById('culturaNome').value.trim(), c = culturaAberta;
+  if (!normalizarCultura(nome)) { mostrarToast('Diga o nome da cultura.'); return; }
+  const numero = (campo) => parseFloat(document.getElementById('cultura' + campo).value);
+  const fora = document.getElementById('culturaFora').checked;
+  if (fora) guardarFicha(nome, c, { fora: true });
+  else {
+    const celulas = {}, campos = [...document.querySelectorAll('#culturaUnidades input')];
+    campos.forEach((i) => { celulas[i.dataset.un || 'un'] = parseFloat(i.value); });
+    const quantas = Object.values(celulas), bandeja = Math.round(numero('Bandeja')), dias = Math.round(numero('Dias')), dura = Math.round(numero('Dura'));
+    const quer = numero('Quer') || 0, perda = document.getElementById('culturaPerda').value === '' ? null : numero('Perda');
+    const vazio = campos.find((i) => !(parseFloat(i.value) >= 0)) || (quantas.some((n) => n > 0) ? null : campos[0]);
+    const erro = !(bandeja >= 1 && bandeja <= 5000) ? 'Diga quantas células tem a bandeja.'
+      : vazio ? `Diga quantas células vão em 1 ${unidadeNaPergunta(vazio.dataset.un)}.`
+      : quantas.some((n) => n > bandeja) ? 'Confira as células: está usando mais do que a bandeja tem.'
+      : !(dias >= 1 && dias <= 400) ? 'Diga quantos dias leva da semente até colher.'
+      : !(dura >= 1 && dura <= 90) ? 'Diga por quantos dias aguenta depois de pronto.'
+      : perda !== null && !(perda >= 0 && perda <= 90) ? 'A perda vai de 0 a 90%.'
+      : !(quer > 0) && !(c.semanaBoa > 0) ? 'Diga quanto quer ter por semana: esta cultura ainda não tem venda.' : '';
+    if (erro) { mostrarToast(erro, 4000); return; }
+    guardarFicha(nome, c, { bandeja, celulas: { ...c.ficha.celulas, ...celulas }, dias, dura, quer: Math.max(0, quer), perda, fora: false });
+  }
+  document.getElementById('modalCultura').classList.add('hidden');
+  atualizarTelaPlantio();
+  mostrarToast(fora ? `${nome} saiu do plano. Para voltar, toque no nome em "Fora do plano".` : 'Números guardados.', fora ? 4000 : undefined);
+});
+function preencherListaCulturas() {
+  const nomes = new Map(), dados = dadosDoPlano();
+  [...dados.fichas.map((f) => f.nome), ...dados.produtos.map(culturaDoProduto), ...dados.plantios.map((p) => p.cultura)]
+    .forEach((n) => { const id = normalizarCultura(n); if (id && !nomes.has(id)) nomes.set(id, String(n).trim()); });
+  document.getElementById('listCulturasPlantio').innerHTML = [...nomes.values()].sort(ordemDeNomes.compare).map((n) => `<option value="${escapeHTML(n)}">`).join('');
 }
 
 function statusPlantio(p) {
@@ -4577,6 +4966,9 @@ document.getElementById('btnSalvarMapaHorta').addEventListener('click', () => {
 
 function renderPlantios() {
   let plantios = carregar(CHAVES.plantios);
+  const prontos = plantios.filter((p) => statusPlantio(p) === 'pronto').length, badge = document.getElementById('badgeProntosPlantio');
+  badge.textContent = prontos;
+  badge.classList.toggle('hidden', !prontos);
   if (plantioFiltroAtivo !== 'todos') plantios = plantios.filter((p) => statusPlantio(p) === plantioFiltroAtivo);
   // Primeiro o que falta colher (o mais atrasado no topo). No fim, o que já foi colhido ou perdido
   // (o mais recente antes), só alguns de cada vez para não empurrar o resto da tela para longe.
@@ -4596,13 +4988,22 @@ function renderPlantios() {
     lista.innerHTML = '<p class="vazio">Nenhum plantio encontrado.</p>';
     return;
   }
+  const dadosPlano = dadosDoPlano(), numeros = new Map();
   lista.innerHTML = plantios.map((p) => {
     const status = statusPlantio(p);
     const prevista = calcularDataPrevista(p);
     const perdas = p.perdas || [];
     const extras = [];
+    if (!numeros.has(p.cultura)) numeros.set(p.cultura, numerosDaCultura(p.cultura, dadosPlano));
+    const n = numeros.get(p.cultura), restante = quantidadeRestante(p);
+    if (plantioAtivo(p) && p.quantidade) {
+      extras.push(`${formatarQtd(p.quantidade)} células${n.converte ? ` · até ${qtdUnidade(Math.floor(restante / n.celulas), n.un)}` : ''}`);
+    }
     if (status === 'colhido') {
-      extras.push(`Colhido em ${formatarDataBR(p.dataColheita)}` + (p.quantidadeColhida ? ` · ${formatarQtd(p.quantidadeColhida)}${p.quantidade ? ` de ${formatarQtd(p.quantidade)}` : ''}` : ''));
+      const emCelulas = !n.converte || celulasColhidas(p, n.celulas) === Number(p.quantidadeColhida);
+      extras.push(`Colhido em ${formatarDataBR(p.dataColheita)}` + (!p.quantidadeColhida ? ''
+        : emCelulas ? ` · ${formatarQtd(p.quantidadeColhida)}${p.quantidade ? ` de ${formatarQtd(p.quantidade)}` : ''}`
+        : ` · ${qtdUnidade(p.quantidadeColhida, n.un)}${p.quantidade ? ` (plantou ${formatarQtd(p.quantidade)} células)` : ''}`));
     }
     if (status === 'perdido') {
       const ultima = perdas[perdas.length - 1];
@@ -4640,7 +5041,37 @@ function renderPlantios() {
   });
 }
 
-function abrirModalPlantio(id) {
+// Bandejas e células no formulário: o que se escreve em um preenche o outro
+let campoPlantioUsado = 'celulas', diasSugeridos = '';
+function atualizarContaPlantio(usado = campoPlantioUsado) {
+  campoPlantioUsado = usado;
+  const bandejas = document.getElementById('plantioBandejas'), celulas = document.getElementById('plantioQuantidade');
+  const cultura = document.getElementById('plantioCultura').value.trim(), n = numerosDaCultura(cultura);
+  if (usado === 'bandejas') celulas.value = bandejas.value > 0 ? Math.round(bandejas.value * n.bandeja) : '';
+  else bandejas.value = celulas.value > 0 ? arred(celulas.value / n.bandeja, 2) : '';
+  const total = parseInt(celulas.value, 10) || 0;
+  document.getElementById('plantioConta').textContent = `1 bandeja = ${formatarQtd(n.bandeja)} células.` +
+    (cultura && total && n.celulas ? ` Dá até ${qtdUnidade(Math.floor(total / n.celulas), n.un)}${n.converte ? ` (${formatarQtd(n.celulas)} células em cada)` : ''}.` : '');
+}
+document.getElementById('plantioBandejas').addEventListener('input', () => atualizarContaPlantio('bandejas'));
+document.getElementById('plantioQuantidade').addEventListener('input', () => atualizarContaPlantio('celulas'));
+function aoEscolherCultura() {
+  const dias = document.getElementById('plantioDiasCiclo');
+  // Plantio novo: os dias vêm do plano, se você ainda não escreveu outros
+  if (!document.getElementById('plantioId').value && (!dias.value || dias.value === diasSugeridos)) {
+    diasSugeridos = String(numerosDaCultura(document.getElementById('plantioCultura').value).dias || '');
+    dias.value = diasSugeridos;
+  }
+  atualizarContaPlantio();
+}
+document.getElementById('plantioCultura').addEventListener('change', aoEscolherCultura);
+document.getElementById('plantioCultura').addEventListener('input', (ev) => { // tocou numa sugestão da lista
+  if ([...document.getElementById('listCulturasPlantio').options].some((o) => o.value === ev.target.value)) aoEscolherCultura();
+});
+
+// novo = { cultura, dias, celulas } quando vem do "Semeei" do plano
+function abrirModalPlantio(id, novo = {}) {
+  preencherListaCulturas();
   document.getElementById('plantioId').value = id || '';
   const btnExcluir = document.getElementById('btnExcluirPlantio');
   const situacao = document.getElementById('plantioSituacao');
@@ -4664,16 +5095,17 @@ function abrirModalPlantio(id) {
     btnExcluir.classList.remove('hidden');
   } else {
     document.getElementById('tituloModalPlantio').textContent = 'Novo plantio';
-    document.getElementById('plantioCultura').value = '';
+    document.getElementById('plantioCultura').value = novo.cultura || '';
     document.getElementById('plantioDataPlantio').value = hojeISO();
-    document.getElementById('plantioDiasCiclo').value = '';
-    document.getElementById('plantioQuantidade').value = '';
+    document.getElementById('plantioDiasCiclo').value = diasSugeridos = String(novo.dias || '');
+    document.getElementById('plantioQuantidade').value = novo.celulas || '';
     document.getElementById('plantioBancada').value = '';
     document.getElementById('plantioObservacao').value = '';
     document.getElementById('plantioTarefaAutoWrap').classList.remove('hidden');
     document.getElementById('plantioCriarTarefa').checked = true;
     btnExcluir.classList.add('hidden');
   }
+  atualizarContaPlantio('celulas');
   document.getElementById('modalPlantio').classList.remove('hidden');
 }
 document.getElementById('btnNovoPlantio').addEventListener('click', () => abrirModalPlantio(null));
@@ -4738,13 +5170,12 @@ document.getElementById('btnSalvarPlantio').addEventListener('click', () => {
 
   document.getElementById('modalPlantio').classList.add('hidden');
   atualizarTelaPlantio();
-  mostrarToast('Plantio salvo.');
+  if (plantio.quantidade || !plantioAtivo(plantio)) mostrarToast('Plantio salvo.'); else mostrarToast('Plantio salvo sem a quantidade: ele não entra na conta do plano.', 4000);
 });
 
 function atualizarTelaPlantio() {
+  renderPlanoPlantio();
   renderPlantios();
-  renderPrevisaoColheita();
-  renderSugestaoPlantio();
 }
 
 // Apaga de vez (plantio lançado por engano). Para colheita perdida, o certo é "Perdi".
@@ -4802,7 +5233,9 @@ function abrirModalPerda(id) {
   if (!p) return;
   const restante = quantidadeRestante(p);
   document.getElementById('perdaPlantioId').value = id;
-  document.getElementById('perdaResumo').textContent = `${p.cultura} — plantado em ${formatarDataBR(p.dataPlantio)}` + (restante ? ` · ${formatarQtd(restante)} mudas` : '');
+  document.getElementById('perdaResumo').textContent = `${p.cultura} — plantado em ${formatarDataBR(p.dataPlantio)}` + (restante ? ` · ${formatarQtd(restante)} células` : '');
+  const n = numerosDaCultura(p.cultura);
+  document.getElementById('perdaQtdRotulo').textContent = n.converte ? `Quantas células perdeu? (1 ${nomeUnidade(n.un, 1)} = ${formatarQtd(n.celulas)} células)` : 'Quantas perdeu?';
   const sel = document.getElementById('perdaMotivo');
   sel.innerHTML = '<option value="">Escolha...</option>' + Object.entries(MOTIVOS_PERDA).map(([k, nome]) => `<option value="${k}">${nome}</option>`).join('');
   const data = document.getElementById('perdaData');
@@ -4863,11 +5296,15 @@ function abrirModalColher(id) {
 
   document.getElementById('colherPlantioId').value = id;
   document.getElementById('colherResumo').textContent = `${plantio.cultura} — plantado em ${formatarDataBR(plantio.dataPlantio)}`;
-  const perdido = totalPerdido(plantio);
+  // O plantio é anotado em células e a colheita, em maços, pés... (na cultura que vai em mais de uma célula)
+  const perdido = totalPerdido(plantio), restante = quantidadeRestante(plantio), n = numerosDaCultura(plantio.cultura);
+  const espera = n.celulas ? Math.floor(restante / n.celulas) : restante, varias = n.converte && restante > 0;
   const esperado = document.getElementById('colherEsperado');
-  esperado.textContent = perdido > 0 ? `Esperado: ${formatarQtd(quantidadeRestante(plantio))} (plantou ${formatarQtd(plantio.quantidade)} e perdeu ${formatarQtd(perdido)}).` : '';
-  esperado.classList.toggle('hidden', !(perdido > 0));
-  document.getElementById('colherQuantidade').value = quantidadeRestante(plantio) || '';
+  esperado.textContent = varias ? `Esperado: até ${qtdUnidade(espera, n.un)} (${perdido > 0 ? `plantou ${formatarQtd(plantio.quantidade)} células e perdeu ${formatarQtd(perdido)}` : `${formatarQtd(restante)} células, ${formatarQtd(n.celulas)} em cada`}).`
+    : perdido > 0 ? `Esperado: ${formatarQtd(restante)} (plantou ${formatarQtd(plantio.quantidade)} e perdeu ${formatarQtd(perdido)}).` : '';
+  esperado.classList.toggle('hidden', !esperado.textContent);
+  document.getElementById('colherRotulo').textContent = n.celulas ? `Quantidade colhida (${nomeUnidade(n.un, 2)})` : 'Quantidade colhida';
+  document.getElementById('colherQuantidade').value = espera || '';
 
   const produtos = carregar(CHAVES.produtos).sort(porNome);
   const selectDestino = document.getElementById('colherProdutoDestino');
@@ -4890,7 +5327,9 @@ document.getElementById('btnConfirmarColher').addEventListener('click', () => {
   if (produtoDestinoId && quantidadeColhida > 0) {
     const produtos = carregar(CHAVES.produtos);
     const produto = produtos.find((p) => p.id === produtoDestinoId);
-    if (produto) { produto.estoqueAtual = arred(produto.estoqueAtual + quantidadeColhida); salvar(CHAVES.produtos, produtos); }
+    // Colheita contada em pés que vai para um produto vendido por dúzia
+    const porDuzia = produto && produto.unidade === 'dúzia' && plantio && numerosDaCultura(plantio.cultura).un === 'pé';
+    if (produto) { produto.estoqueAtual = arred(produto.estoqueAtual + quantidadeColhida / (porDuzia ? 12 : 1)); salvar(CHAVES.produtos, produtos); }
   }
 
   // A tarefa "Colher: ..." desse plantio já pode sair da lista
@@ -5852,9 +6291,13 @@ function renderRelatorioColheita(per, dados) {
   const tabela = document.getElementById('relTabelaColheita');
   const colheitas = [];
   const perdas = [];
+  // A perda é anotada em células e a colheita em maços, pés...: aqui as duas ficam na unidade em que se vende
+  const dadosPlano = { ...dados, fichas: carregar(CHAVES.culturas) }, porCada = new Map();
   dados.plantios.forEach((p) => {
-    if (p.colhido && p.dataColheita && noIntervalo(p.dataColheita, per.inicio, per.fim)) colheitas.push({ data: p.dataColheita, qtd: Number(p.quantidadeColhida) || 0, cultura: p.cultura });
-    (p.perdas || []).forEach((x) => { if (noIntervalo(x.data, per.inicio, per.fim)) perdas.push({ data: x.data, qtd: Number(x.quantidade) || 0, motivo: x.motivo, cultura: p.cultura }); });
+    if (!porCada.has(p.cultura)) porCada.set(p.cultura, numerosDaCultura(p.cultura, dadosPlano).celulas || 1);
+    const cada = porCada.get(p.cultura), emUnidades = (celulas) => (cada === 1 ? celulas : arred(celulas / cada, 1));
+    if (p.colhido && p.dataColheita && noIntervalo(p.dataColheita, per.inicio, per.fim)) colheitas.push({ data: p.dataColheita, qtd: emUnidades(celulasColhidas(p, cada)), cultura: p.cultura });
+    (p.perdas || []).forEach((x) => { if (noIntervalo(x.data, per.inicio, per.fim)) perdas.push({ data: x.data, qtd: emUnidades(Number(x.quantidade) || 0), motivo: x.motivo, cultura: p.cultura }); });
   });
   if (!colheitas.length && !perdas.length) {
     el.innerHTML = '<p class="vazio">Nenhuma colheita ou perda registrada neste período. Na aba Plantio, use os botões Colher e Perdi para acompanhar aqui.</p>';
@@ -8561,7 +9004,7 @@ function reexibirTelaAtual() {
   const ativa = document.querySelector('main.active');
   const nome = ativa ? ativa.id.replace('tab-', '') : 'inicio';
   if (nome === 'inicio') {
-    if (document.getElementById('painelInicioDashboard').style.display !== 'none') renderDashboard();
+    if (document.getElementById('painelInicioDashboard').style.display !== 'none') renderDashboard(); else atualizarBadgePlantio();
     atualizarBadgeContas();
     atualizarBadgesEncomendas();
   } else {
@@ -10585,6 +11028,10 @@ function renderAvisosDashboard() {
   if (quentes.length) {
     const d = quentes.reduce((a, b) => (b.max > a.max ? b : a));
     avisos.push({ classe: 'calor', icone: '🔥', texto: `<strong>${nomeDiaClima(d.dia)}: ${Math.round(d.max)} °C.</strong> Calor forte: meta de ${metaDaSituacao('calorForte', cfg)}, reservatório na sombra e colheita cedo.` });
+  }
+  const semear = atualizarBadgePlantio().map((c) => `${escapeHTML(c.nome)} (${textoSemear(c.lote.celulas, c.bandeja).lote})`);
+  if (semear.length) {
+    avisos.push({ classe: '', icone: '🌱', texto: `<strong>Hoje é dia de semear:</strong> ${semear.join(', ')}.`, acao: () => { painelPlantio = 'plano'; irParaAba('plantio'); } });
   }
   const troca = ultimaTrocaSolucao();
   if (troca && troca.dias >= limiteTrocaSolucao(cfg.situacao)) {
