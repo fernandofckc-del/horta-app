@@ -4619,6 +4619,14 @@ function palpitesDeVenda(c) {
   const mais = Math.max(hoje + 1, redondo(hoje * 1.25));
   return [hoje, mais, Math.max(mais + 1, redondo(hoje * 1.5))];
 }
+// "de 08/01 a 15/01 e de 26/01 a 04/02": os dois períodos mais longos em que vai faltar, na ordem dos dias
+function textoFalta(buracos, dia) {
+  const longos = buracos.filter((b) => b.ate > b.de), lista = longos.length ? longos : buracos;
+  const partes = [...lista].sort((a, b) => (b.ate - b.de) - (a.ate - a.de)).slice(0, 2).sort((a, b) => a.de - b.de)
+    .map((b) => (b.ate > b.de ? `de ${b.de ? dia(b.de) : 'hoje'} a ${dia(b.ate)}` : b.de ? `em ${dia(b.de)}` : 'hoje'));
+  if (lista.length > 2) partes.push('em outros dias');
+  return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
+}
 function htmlDoPlano(c) {
   const quando = c.semear[0], { lote, extra } = textoSemear(c.lote.celulas, c.bandeja);
   const un = (celulas) => qtdUnidade(Math.max(1, Math.round(celulas / c.celulas)), c.un), dia = (d) => formatarDataBR(diaDaquiA(d)).slice(0, 5);
@@ -4628,8 +4636,7 @@ function htmlDoPlano(c) {
   if (naConta.length) avisos.push(['', `Na conta: ${naConta.join(' e ')}.`]);
   if (c.semPlantio) avisos.push(['', `ℹ️ Nenhum plantio de ${escapeHTML(c.nome)} em andamento no app. Se já semeou, lance em "+ Novo plantio" para a conta ficar certa.`]);
   else if (c.buracos.length) {
-    const trechos = c.buracos.slice(0, 2).map((b) => (b.ate > b.de ? `de ${b.de ? dia(b.de) : 'hoje'} a ${dia(b.ate)}` : b.de ? `em ${dia(b.de)}` : 'hoje'));
-    avisos.push(['aviso-atraso', `⚠️ Vai faltar ${trechos.join(' e ')}${c.buracos.length > 2 ? ' e em outros dias' : ''}: cerca de ${qtdUnidade(c.faltam, c.un)}. Para esses dias não dá mais tempo de semear.`]);
+    avisos.push(['aviso-atraso', `⚠️ Vai faltar ${textoFalta(c.buracos, dia)}: cerca de ${qtdUnidade(c.faltam, c.un)}. Para esses dias não dá mais tempo de semear.`]);
   }
   if (c.ficha.quer > 0 && c.semanaBoa > c.precisa * 1.15) avisos.push(['', `📈 Nas semanas boas você já vende ${un(c.semanaBoa)}, mais do que pediu. Se quiser, aumente em ⚙ Ajustar.`]);
   if (c.sobra) avisos.push(['', `🧺 Podem sobrar cerca de ${qtdUnidade(c.sobra.qtd, c.un)} a partir de ${dia(c.sobra.dia)}: plantou mais do que costuma vender.`]);
